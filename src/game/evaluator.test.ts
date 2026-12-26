@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { PUZZLES, TOTAL_PUZZLES } from './puzzles';
 import { evaluatePuzzleCode, previewSandboxCode } from './evaluator';
 import { calculateStars, computeNextStreak, evaluateUnlockedBadges, getLevelInfo } from './progression';
+import { mergeUserProfiles } from '../utils/idb';
+import { buildCertificateCode, buildCertificateSvg, escapeXml } from '../utils/certificate';
 
 test('curriculum contains exactly 500 minigames (125 per track)', () => {
   assert.equal(TOTAL_PUZZLES, 500);
@@ -72,4 +74,92 @@ test('badge evaluator unlocks practice, honest exam, and polyglot badges', () =>
   assert.ok(res.badges.includes('practice_pro'));
   assert.ok(res.badges.includes('honest_scholar'));
   assert.ok(!res.badges.includes('king_coding_expert'));
+});
+
+test('mergeUserProfiles merges server and IndexedDB snapshots without losing progress', () => {
+  const base = {
+    id: 'acc-1',
+    username: 'maya_kid',
+    childName: 'Maya',
+    age: 8,
+    avatarId: 'bottts:Maya',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-20T00:00:00Z',
+    language: 'en' as const,
+    dailyLimitMinutes: 45,
+    lockAudio: false,
+    hasParentPin: true,
+    xp: 120,
+    completedPuzzles: {
+      'py-1': { puzzleId: 'py-1', track: 'python' as const, completedAt: '2026-12-10T00:00:00Z', attempts: 2, usedHint: true, stars: 2 },
+    },
+    attemptsByPuzzle: { 'py-1': 2 },
+    unlockedBadges: ['first_spark'],
+    totalPlaySeconds: 180,
+    streakDays: 2,
+    lastActiveDate: '2026-12-25',
+    practiceSolved: 1,
+    examResults: [
+      { id: 'exam_srv', completedAt: '2026-12-20T00:00:00Z', score: 2, total: 3, passed: true, secondsUsed: 120, violations: 0, tracks: ['python' as const] },
+    ],
+  };
+
+  const local = {
+    ...base,
+    xp: 260,
+    completedPuzzles: {
+      'py-1': { puzzleId: 'py-1', track: 'python' as const, completedAt: '2026-12-10T00:00:00Z', attempts: 1, usedHint: false, stars: 3 },
+      'js-1': { puzzleId: 'js-1', track: 'javascript' as const, completedAt: '2026-12-26T00:00:00Z', attempts: 1, usedHint: false, stars: 3 },
+    },
+    attemptsByPuzzle: { 'py-1': 3, 'js-1': 1 },
+    unlockedBadges: ['first_spark', 'practice_pro'],
+    totalPlaySeconds: 420,
+    streakDays: 3,
+    lastActiveDate: '2026-12-26',
+    practiceSolved: 3,
+    examResults: [
+      { id: 'exam_loc', completedAt: '2026-12-26T00:00:00Z', score: 3, total: 3, passed: true, secondsUsed: 80, violations: 0, tracks: ['python' as const, 'javascript' as const] },
+    ],
+  };
+
+  const merged = mergeUserProfiles(base, local);
+  assert.equal(merged.xp, 260);
+  assert.equal(merged.totalPlaySeconds, 420);
+  assert.equal(merged.streakDays, 3);
+  assert.equal(merged.lastActiveDate, '2026-12-26');
+  assert.equal(merged.practiceSolved, 3);
+  assert.equal(Object.keys(merged.completedPuzzles).length, 2);
+  assert.equal(merged.completedPuzzles['py-1'].stars, 3);
+  assert.equal(merged.completedPuzzles['py-1'].usedHint, false);
+  assert.equal(merged.unlockedBadges.length, 2);
+  assert.equal(merged.examResults?.length, 2);
+  assert.equal(merged.examResults?.[0].id, 'exam_loc');
+});
+
+test('certificate SVG builder escapes untrusted characters and includes stats', () => {
+  assert.equal(escapeXml('<script>"&\''), '&lt;script&gt;&quot;&amp;&#39;');
+  const code = buildCertificateCode('exam_123456_abcd');
+  assert.match(code, /^KM-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const svg = buildCertificateSvg({
+    childName: 'Maya <Star>',
+    age: 9,
+    level: 4,
+    levelTitle: 'Bug Buster',
+    score: 3,
+    total: 3,
+    secondsUsed: 95,
+    violations: 0,
+    tracksLabel: 'Python · JavaScript · Pygame',
+    issuedDate: 'December 26, 2026',
+    certificateCode: code,
+    honestAward: true,
+  });
+
+  assert.ok(svg.includes('Maya &lt;Star&gt;'));
+  assert.ok(!svg.includes('<Star>'));
+  assert.ok(svg.includes('HONEST CODER'));
+  assert.ok(svg.includes('3/3'));
+  assert.ok(svg.includes('1:35'));
+  assert.ok(svg.includes(code));
 });

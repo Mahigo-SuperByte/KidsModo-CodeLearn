@@ -20,6 +20,8 @@ interface StartupScreenProps {
   onOpenLanguage: () => void;
   onAuthenticated: (user: UserProfile) => void;
   onStartDemo: (childName: string, age: number, avatarId: string) => void;
+  savedAccounts?: UserProfile[];
+  onResumeSaved?: (profile: UserProfile) => void;
 }
 
 const AGES = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
@@ -32,6 +34,8 @@ export function StartupScreen({
   onOpenLanguage,
   onAuthenticated,
   onStartDemo,
+  savedAccounts = [],
+  onResumeSaved,
 }: StartupScreenProps) {
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
   const [childName, setChildName] = useState('');
@@ -204,7 +208,47 @@ export function StartupScreen({
         </div>
 
         {/* Right: Sign Up / Sign In Card */}
-        <div className="lg:col-span-6 animate-km-pop" style={{ animationDelay: '70ms' }}>
+        <div className="lg:col-span-6 animate-km-pop space-y-4" style={{ animationDelay: '70ms' }}>
+          {savedAccounts.length > 0 && onResumeSaved && (
+            <div className="bg-[#181822] border-4 border-[#FFE135] rounded-[24px] p-4 shadow-[0_8px_0_#08080C] space-y-2.5">
+              <div className="text-xs font-bold text-[#FFE135]">Saved on This Device</div>
+              <div className="space-y-2">
+                {savedAccounts.slice(0, 2).map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex items-center justify-between gap-3 bg-[#0F0F14] border-2 border-white/10 rounded-2xl px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AvatarIcon id={acc.avatarId} size={38} />
+                      <div className="min-w-0 leading-tight">
+                        <div className="text-sm font-bold text-white truncate">{acc.childName}</div>
+                        <div className="text-[11px] font-fredoka-body text-white/65 tabular-nums truncate">
+                          {acc.xp} XP · {Object.keys(acc.completedPuzzles || {}).length}/500 · {acc.isDemo ? 'Demo' : `@${acc.username}`}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSuccess();
+                        if (acc.isDemo) {
+                          onResumeSaved(acc);
+                        } else {
+                          setMode('signin');
+                          setUsername(acc.username);
+                          setError(null);
+                        }
+                      }}
+                      className="btn-3d btn-3d-yellow rounded-xl px-3 py-1.5 text-xs shrink-0"
+                    >
+                      {acc.isDemo ? 'Resume' : 'Sign In'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="bg-[#181822] border-4 border-[#0F0F14] rounded-[28px] p-5 sm:p-7 shadow-[0_12px_0_#08080C]">
             {/* Mode Switcher */}
             <div className="grid grid-cols-2 gap-2.5 p-1.5 bg-[#0F0F14] rounded-2xl mb-5">

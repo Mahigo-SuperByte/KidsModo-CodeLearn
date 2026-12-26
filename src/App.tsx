@@ -11,6 +11,14 @@ import type {
 import { getLanguageMeta, getTranslations } from './i18n/translations';
 import { calculateStars, computeNextStreak, evaluateUnlockedBadges } from './game/progression';
 import { saveProgressToServer, signOutAccount } from './utils/api';
+import {
+  clearActiveAccountInIdb,
+  listSavedAccountsFromIdb,
+  loadAccountFromIdb,
+  loadActiveAccountFromIdb,
+  mergeUserProfiles,
+  saveAccountToIdb,
+} from './utils/idb';
 import { soundEngine } from './audio/soundEngine';
 import { CustomCursor } from './components/CustomCursor';
 import { StartupScreen } from './components/StartupScreen';
@@ -98,31 +106,64 @@ export default function App() {
   const [showMixerModal, setShowMixerModal] = useState(false);
   const [langAlertBanner, setLangAlertBanner] = useState<string | null>(null);
   const [mixer, setMixer] = useState<AudioMixerState>({ ...soundEngine.state });
+  const [savedAccounts, setSavedAccounts] = useState<UserProfile[]>([]);
 
   const t = getTranslations(language);
+
+  const refreshSavedAccounts = useCallback(async () => {
+    const list = await listSavedAccountsFromIdb();
+    setSavedAccounts(list);
+  }, []);
+
+  // Load saved accounts from IndexedDB on boot (auto-resume active Demo profile cleanly)
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const [list, activeSaved] = await Promise.all([
+        listSavedAccountsFromIdb(),
+        loadActiveAccountFromIdb(),
+      ]);
+      if (!active) return;
+      setSavedAccounts(list);
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') {
+        const existingDemo =
+          (activeSaved?.isDemo ? activeSaved : null) ||
+          list.find((a) => a.isDemo) ||
+          loadDemoProfile('Maya', 8, 'bottts:MayaStar', language);
+        setUser(existingDemo);
+        void saveAccountToIdb(existingDemo, true);
+        setScreen('hub');
+        return;
+      }
+
+      if (activeSaved?.isDemo) {
+        setUser(activeSaved);
+        if (activeSaved.language) setLanguage(activeSaved.language);
+        setScreen('hub');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Sync document state for clarity and testability
   useEffect(() => {
     document.body.dataset.state = screen === 'startup' ? 'title' : 'playing';
   }, [screen]);
 
-  // Support ?autostart=1 to launch directly into Demo Console Hub
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1' && !user) {
-      const demo = loadDemoProfile('Maya', 8, 'bottts:MayaStar', language);
-      setUser(demo);
-      setScreen('hub');
-    }
-  }, [language, user]);
-
-  // Track play seconds gently while logged in
+  // Track play seconds gently while logged in and checkpoint to IndexedDB
   useEffect(() => {
     if (!user || screen === 'startup') return;
     const timer = window.setInterval(() => {
       setUser((prev) => {
         if (!prev) return prev;
-        return { ...prev, totalPlaySeconds: (prev.totalPlaySeconds || 0) + 15 };
+        const next = { ...prev, totalPlaySeconds: (prev.totalPlaySeconds || 0) + 15 };
+        void saveAccountToIdb(next, true);
+        return next;
       });
     }, 15000);
     return () => window.clearInterval(timer);
@@ -130,6 +171,7 @@ export default function App() {
   }, [Boolean(user), screen]);
 
   const persistUser = useCallback((nextUser: UserProfile) => {
+    void saveAccountToIdb(nextUser, true);
     if (nextUser.isDemo) {
       try {
         window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(nextUser));
@@ -139,26 +181,47 @@ export default function App() {
       return;
     }
     saveProgressToServer(nextUser).catch(() => {
-      // Keep optimistic UI state on transient offline moment
+      // Keep IndexedDB snapshot intact on transient offline moment
     });
   }, []);
 
-  const handleAuthenticated = (authenticatedUser: UserProfile) => {
+  const handleAuthenticated = async (authenticatedUser: UserProfile) => {
     try {
       window.localStorage.setItem(LAST_USERNAME_KEY, authenticatedUser.username);
     } catch {
       // Ignore storage errors
     }
-    setUser(authenticatedUser);
-    const nextLang = (authenticatedUser.language as LanguageCode) || language;
+    const localSnapshot = await loadAccountFromIdb(authenticatedUser.id);
+    const merged = mergeUserProfiles(authenticatedUser, localSnapshot);
+    setUser(merged);
+    persistUser(merged);
+    void refreshSavedAccounts();
+    const nextLang = (merged.language as LanguageCode) || language;
     setLanguage(nextLang);
     setScreen('hub');
   };
 
-  const handleStartDemo = (childName: string, age: number, avatarId: string) => {
-    const demo = loadDemoProfile(childName, age, avatarId, language);
+  const handleStartDemo = async (childName: string, age: number, avatarId: string) => {
+    const existingIdbDemo = await loadAccountFromIdb('demo-player');
+    const base = existingIdbDemo || loadDemoProfile(childName, age, avatarId, language);
+    const demo: UserProfile = {
+      ...base,
+      childName: childName || base.childName,
+      age: age || base.age,
+      avatarId: avatarId || base.avatarId,
+      language,
+      updatedAt: new Date().toISOString(),
+    };
     setUser(demo);
     persistUser(demo);
+    void refreshSavedAccounts();
+    setScreen('hub');
+  };
+
+  const handleResumeSaved = (profile: UserProfile) => {
+    setUser(profile);
+    if (profile.language) setLanguage(profile.language);
+    persistUser(profile);
     setScreen('hub');
   };
 
@@ -291,6 +354,8 @@ export default function App() {
     if (user && !user.isDemo) {
       await signOutAccount();
     }
+    await clearActiveAccountInIdb();
+    await refreshSavedAccounts();
     setUser(null);
     setSelectedPuzzle(null);
     setScreen('startup');
@@ -318,8 +383,10 @@ export default function App() {
           musicOn={mixer.musicOn}
           onToggleMusic={handleToggleMusic}
           onOpenLanguage={() => setShowLanguageModal(true)}
-          onAuthenticated={handleAuthenticated}
-          onStartDemo={handleStartDemo}
+          onAuthenticated={(u) => void handleAuthenticated(u)}
+          onStartDemo={(name, age, avatarId) => void handleStartDemo(name, age, avatarId)}
+          savedAccounts={savedAccounts}
+          onResumeSaved={handleResumeSaved}
         />
       ) : (
         <JoyConShell

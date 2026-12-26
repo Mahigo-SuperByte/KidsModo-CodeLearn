@@ -6,15 +6,27 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
 dotenv.config();
+try {
+  fs.appendFileSync('/tmp/km-dev-diag.log', `\n[${new Date().toISOString()}] pid=${process.pid} uid=${process.getuid?.()} argv=${JSON.stringify(process.argv)} NODE_ENV=${process.env.NODE_ENV} PORT=${process.env.PORT} NGINX_PORT=${process.env.NGINX_PORT} DEFAULT_APP_PORT=${process.env.DEFAULT_APP_PORT}\n`);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'exit'] as const) {
+    process.on(sig, (arg) => {
+      try { fs.appendFileSync('/tmp/km-dev-diag.log', `[${new Date().toISOString()}] EVENT ${sig} arg=${arg}\n`); } catch {}
+    });
+  }
+} catch {}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isDevFlag = process.argv.includes('--dev');
 const isProdEnv = !isDevFlag && process.env.NODE_ENV === 'production';
-const PORT = isProdEnv
-  ? Number(process.env.PORT || 3000)
-  : Number(process.env.APP_PORT || 3000);
+const rawPort = Number(process.env.PORT || 0);
+const nginxPort = Number(process.env.NGINX_PORT || 0);
+const defaultAppPort = Number(process.env.DEFAULT_APP_PORT || process.env.APP_PORT || 3000);
+const PORT =
+  isProdEnv && rawPort > 0 && rawPort !== nginxPort
+    ? rawPort
+    : defaultAppPort;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
@@ -663,10 +675,13 @@ async function startServer(): Promise<void> {
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
+    const enableHmr = process.env.DISABLE_HMR !== 'true' && !process.env.NGINX_PORT;
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: process.env.DISABLE_HMR !== 'true',
+        allowedHosts: true,
+        hmr: enableHmr,
+        watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
       },
       appType: 'spa',
     });

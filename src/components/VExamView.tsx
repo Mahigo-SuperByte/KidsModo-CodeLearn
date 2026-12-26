@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckCircle2,
   Clock,
+  Download,
   Heart,
   Play,
   ShieldAlert,
@@ -18,6 +20,8 @@ import { getPuzzlesByTrack } from '../game/puzzles';
 import { evaluatePuzzleCode } from '../game/evaluator';
 import type { TranslationDict } from '../i18n/translations';
 import { LivePreviewStage } from './LivePreviewStage';
+import { CertificateModal } from './CertificateModal';
+import { buildCertificateData, downloadCertificatePng } from '../utils/certificate';
 import { soundEngine } from '../audio/soundEngine';
 
 loader.config({ monaco });
@@ -87,6 +91,7 @@ export function VExamView({ user, t, onBack, onExamCompleted }: VExamViewProps) 
     endedReason: 'submitted' | 'timeout' | 'integrity';
     newlyUnlocked: string[];
   } | null>(null);
+  const [showCertificate, setShowCertificate] = useState(false);
 
   const lastViolationAtRef = useRef(0);
   const finishedRef = useRef(false);
@@ -392,6 +397,40 @@ export function VExamView({ user, t, onBack, onExamCompleted }: VExamViewProps) 
             </div>
           )}
 
+          {record.passed && (
+            <div className="bg-[#0F0F14] border-2 border-[#FFE135] rounded-2xl p-4 space-y-3">
+              <div className="inline-flex items-center gap-2 text-[#FFE135] text-sm font-bold">
+                <Award className="w-5 h-5" />
+                <span>You earned an Official KidsModo Certificate!</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playButton();
+                    void downloadCertificatePng(buildCertificateData(user, record));
+                    soundEngine.playSuccess();
+                  }}
+                  className="btn-3d btn-3d-yellow rounded-xl py-2.5 px-4 flex-1 text-xs sm:text-sm"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Certificate</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playDialogOpen();
+                    setShowCertificate(true);
+                  }}
+                  className="btn-3d btn-3d-white rounded-xl py-2.5 px-4 flex-1 text-xs sm:text-sm"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>Preview &amp; Print</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col sm:flex-row gap-3">
             <button type="button" onClick={startExam} className="btn-3d btn-3d-pink rounded-2xl py-3 px-4 flex-1 text-sm">
               Retake vExam
@@ -408,6 +447,13 @@ export function VExamView({ user, t, onBack, onExamCompleted }: VExamViewProps) 
             </button>
           </div>
         </div>
+
+        {showCertificate && (
+          <CertificateModal
+            data={buildCertificateData(user, record)}
+            onClose={() => setShowCertificate(false)}
+          />
+        )}
       </div>
     );
   }

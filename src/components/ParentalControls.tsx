@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, Download, FileJson, Lock, LogOut, Printer, ShieldCheck, Unlock } from 'lucide-react';
-import type { UserProfile } from '../types';
+import { Award, Clock, Download, FileJson, Lock, LogOut, Printer, ShieldCheck, Unlock } from 'lucide-react';
+import type { ExamResultRecord, UserProfile } from '../types';
 import { PUZZLES, TRACKS } from '../game/puzzles';
 import { buildProgressCsv, countCompletedInTrack, getLevelInfo } from '../game/progression';
 import type { TranslationDict } from '../i18n/translations';
 import { fetchServerReport, updateParentSettingsOnServer, verifyParentPinOnServer } from '../utils/api';
+import { CertificateModal } from './CertificateModal';
+import { buildCertificateData } from '../utils/certificate';
 import { soundEngine } from '../audio/soundEngine';
 
 interface ParentalControlsProps {
@@ -36,6 +38,7 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
   const [age, setAge] = useState(user.age);
   const [lockAudio, setLockAudio] = useState(user.lockAudio);
   const [busy, setBusy] = useState(false);
+  const [selectedCertExam, setSelectedCertExam] = useState<ExamResultRecord | null>(null);
 
   const handleUnlock = async (e: FormEvent) => {
     e.preventDefault();
@@ -400,7 +403,8 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
                   <th className="py-2 pr-3">Score</th>
                   <th className="py-2 pr-3">Result</th>
                   <th className="py-2 pr-3">Time</th>
-                  <th className="py-2">Alerts</th>
+                  <th className="py-2 pr-3">Alerts</th>
+                  <th className="py-2">Certificate</th>
                 </tr>
               </thead>
               <tbody>
@@ -414,8 +418,25 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
                       </span>
                     </td>
                     <td className="py-2.5 pr-3 tabular-nums">{ex.secondsUsed}s</td>
-                    <td className={`py-2.5 tabular-nums ${ex.violations > 0 ? 'text-[#FF5DB1] font-bold' : 'text-[#FFE135]'}`}>
+                    <td className={`py-2.5 pr-3 tabular-nums ${ex.violations > 0 ? 'text-[#FF5DB1] font-bold' : 'text-[#FFE135]'}`}>
                       {ex.violations}/3
+                    </td>
+                    <td className="py-2.5">
+                      {ex.passed ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playDialogOpen();
+                            setSelectedCertExam(ex);
+                          }}
+                          className="btn-3d btn-3d-yellow rounded-lg px-2.5 py-1 text-[11px]"
+                        >
+                          <Award className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      ) : (
+                        <span className="text-white/35 text-xs">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -424,6 +445,13 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
           </div>
         )}
       </div>
+
+      {selectedCertExam && (
+        <CertificateModal
+          data={buildCertificateData(user, selectedCertExam)}
+          onClose={() => setSelectedCertExam(null)}
+        />
+      )}
     </div>
   );
 }
