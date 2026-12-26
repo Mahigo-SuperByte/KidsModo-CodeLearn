@@ -21,6 +21,10 @@ function registerKidsModoTheme(monacoInstance: typeof monaco) {
     inherit: true,
     rules: [
       { token: 'keyword', foreground: 'FFE135', fontStyle: 'bold' },
+      { token: 'tag', foreground: 'FF5DB1', fontStyle: 'bold' },
+      { token: 'attribute.name', foreground: 'FFE135' },
+      { token: 'attribute.value', foreground: 'FFFFFF' },
+      { token: 'delimiter.html', foreground: 'FFE135' },
       { token: 'string', foreground: 'FF5DB1' },
       { token: 'number', foreground: 'FFE135' },
       { token: 'comment', foreground: '7E809B', fontStyle: 'italic' },
@@ -186,7 +190,7 @@ export function TrackSelectView({ track, user, t, onBack, onPickPuzzle }: TrackS
             const rec = user.completedPuzzles[p.id];
             const isSolved = Boolean(rec);
             const isNext = nextUnsolvedInTrack?.id === p.id;
-            const isCapstone = p.order === 125;
+            const isCapstone = p.order === allPuzzles.length;
             const offset = S_OFFSETS[idx % S_OFFSETS.length];
 
             return (
@@ -422,7 +426,7 @@ export function CodeEditorStage({
                 <span className="w-3 h-3 rounded-full bg-[#FFE135]" />
                 <span className="w-3 h-3 rounded-full bg-white" />
                 <span className="ml-2 text-xs font-code text-white/80">
-                  {puzzle.id}.{puzzle.editorLanguage === 'python' ? 'py' : 'js'}
+                  {puzzle.id}.{puzzle.editorLanguage === 'python' ? 'py' : puzzle.editorLanguage === 'html' ? 'html' : 'js'}
                 </span>
               </div>
               <span className="text-[11px] font-code text-[#FFE135]">Monaco Editor</span>

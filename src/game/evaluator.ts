@@ -1,4 +1,4 @@
-import type { EvaluationResult, PygameState, TkinterState, TkinterWidget } from '../types';
+import type { EvaluationResult, HtmlElementNode, HtmlState, PygameState, TkinterState, TkinterWidget, TrackId } from '../types';
 import { getPuzzleById } from './puzzles';
 
 function unquote(val: string): string {
@@ -145,7 +145,97 @@ function parseTkinterState(code: string): TkinterState {
   return state;
 }
 
-export function previewSandboxCode(track: 'python' | 'javascript' | 'pygame' | 'tkinter', rawCode: string): EvaluationResult {
+function stripHtmlComments(raw: string): string {
+  return raw.replace(/<!--[\s\S]*?-->/g, '');
+}
+
+function stripTags(raw: string): string {
+  return raw.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function parseStyleColors(attrStr: string): { bgColor?: string; textColor?: string } {
+  const styleMatch = attrStr.match(/style\s*=\s*["']([^"']*)["']/i);
+  if (!styleMatch) return {};
+  const styleBody = styleMatch[1];
+  const bgMatch = styleBody.match(/(?:background-color|background)\s*:\s*([a-zA-Z0-9#]+)/i);
+  const fgMatch = styleBody.match(/(?:^|;)\s*color\s*:\s*([a-zA-Z0-9#]+)/i);
+  return {
+    bgColor: bgMatch ? normalizeColor(bgMatch[1], '#FFFFFF') : undefined,
+    textColor: fgMatch ? normalizeColor(fgMatch[1], '#0F0F14') : undefined,
+  };
+}
+
+function safeHref(attrStr: string): string | undefined {
+  const m = attrStr.match(/href\s*=\s*["']([^"']*)["']/i);
+  const val = (m?.[1] || '').trim();
+  if (!val) return undefined;
+  if (/^https?:\/\//i.test(val) || val.startsWith('#') || val.startsWith('/')) {
+    return val;
+  }
+  return undefined;
+}
+
+function parseHtmlState(rawCode: string): HtmlState {
+  const cleaned = stripHtmlComments(rawCode);
+  const titleMatch = cleaned.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const state: HtmlState = {
+    pageTitle: titleMatch ? stripTags(titleMatch[1]) || 'my-page.html' : 'my-page.html',
+    bgColor: '#FFFFFF',
+    elements: [],
+  };
+
+  const bodyMatch = cleaned.match(/<body([^>]*)>/i);
+  if (bodyMatch) {
+    const bodyColors = parseStyleColors(bodyMatch[1]);
+    if (bodyColors.bgColor) state.bgColor = bodyColors.bgColor;
+  }
+
+  // Extract div wrapper style background if present
+  const divMatch = cleaned.match(/<div([^>]*)>/i);
+  if (divMatch) {
+    const divColors = parseStyleColors(divMatch[1]);
+    if (divColors.bgColor) state.bgColor = divColors.bgColor;
+  }
+
+  const tagRegex = /<(h1|h2|h3|p|strong|b|a|button|li)\b([^>]*)>([\s\S]*?)<\/\1>|<input\b([^>]*)\/?>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = tagRegex.exec(cleaned)) !== null) {
+    if (m[4] !== undefined) {
+      const placeholderM = m[4].match(/placeholder\s*=\s*["']([^"']*)["']/i);
+      state.elements.push({
+        tag: 'input',
+        text: placeholderM ? placeholderM[1] : 'Type here...',
+      });
+      continue;
+    }
+
+    const rawTag = m[1].toLowerCase();
+    const attrs = m[2] || '';
+    const innerText = stripTags(m[3] || '');
+    const colors = parseStyleColors(attrs);
+
+    const normalizedTag: HtmlElementNode['tag'] =
+      rawTag === 'h1' ? 'h1'
+      : rawTag === 'h2' || rawTag === 'h3' ? 'h2'
+      : rawTag === 'p' ? 'p'
+      : rawTag === 'strong' || rawTag === 'b' ? 'strong'
+      : rawTag === 'a' ? 'a'
+      : rawTag === 'button' ? 'button'
+      : 'li';
+
+    state.elements.push({
+      tag: normalizedTag,
+      text: innerText,
+      href: normalizedTag === 'a' ? safeHref(attrs) : undefined,
+      bgColor: colors.bgColor,
+      textColor: colors.textColor,
+    });
+  }
+
+  return state;
+}
+
+export function previewSandboxCode(track: TrackId, rawCode: string): EvaluationResult {
   const code = (rawCode || '').trim();
   const vars = extractVariables(code);
   if (track === 'pygame') {
@@ -155,6 +245,14 @@ export function previewSandboxCode(track: 'python' | 'javascript' | 'pygame' | '
   if (track === 'tkinter') {
     const tkinterState = parseTkinterState(code);
     return { passed: true, logs: [`title="${tkinterState.title}"`, `widgets=${tkinterState.widgets.length}`], tkinterState };
+  }
+  if (track === 'html') {
+    const htmlState = parseHtmlState(code);
+    return {
+      passed: htmlState.elements.length > 0,
+      logs: [`elements=${htmlState.elements.length}`, `bg=${htmlState.bgColor}`],
+      htmlState,
+    };
   }
   const logs = track === 'python'
     ? collectPrintArgs(code, /print\(\s*([^)]*?)\s*\)/, vars)
@@ -463,6 +561,99 @@ export function evaluatePuzzleCode(puzzleId: string, rawCode: string): Evaluatio
         logs: [`Label: ${hasLabel ? 'OK' : 'Missing'}`, `Entry: ${hasEntry ? 'OK' : 'Missing'}`, `Button: ${hasButton ? 'OK' : 'Missing'}`],
         tkinterState,
         errorMessage: passed ? undefined : 'Add tk.Entry(root).pack() so your app has a Label, Entry, and Button!',
+      };
+    }
+
+    case 'html_heading': {
+      const htmlState = parseHtmlState(code);
+      const token = (check.token || '').toLowerCase();
+      const headings = htmlState.elements.filter((el) => el.tag === 'h1' || el.tag === 'h2');
+      const passed = headings.some((h) => h.text.trim().length > 0 && (!token || h.text.toLowerCase().includes(token)));
+      return {
+        passed,
+        logs: headings.length ? headings.map((h) => `<${h.tag}>${h.text}</${h.tag}>`) : ['(No heading text yet)'],
+        htmlState,
+        errorMessage: passed ? undefined : `Put "${check.token || 'your heading'}" inside <h1>...</h1>!`,
+      };
+    }
+
+    case 'html_paragraph': {
+      const htmlState = parseHtmlState(code);
+      const token = (check.token || '').toLowerCase();
+      const paragraphs = htmlState.elements.filter((el) => el.tag === 'p');
+      const passed = paragraphs.some((p) => p.text.trim().length > 0 && (!token || p.text.toLowerCase().includes(token)));
+      return {
+        passed,
+        logs: paragraphs.length ? paragraphs.map((p) => `<p>${p.text}</p>`) : ['(Paragraph is empty)'],
+        htmlState,
+        errorMessage: passed ? undefined : `Write text mentioning "${check.token}" inside <p>...</p>!`,
+      };
+    }
+
+    case 'html_button_link': {
+      const htmlState = parseHtmlState(code);
+      const token = (check.token || '').toLowerCase();
+      const requireHref = (check.num ?? 0) === 1;
+      const matches = requireHref
+        ? htmlState.elements.filter((el) => el.tag === 'a' && Boolean(el.href) && el.text.trim().length > 0 && (!token || el.text.toLowerCase().includes(token)))
+        : htmlState.elements.filter((el) => el.tag === 'button' && el.text.trim().length > 0 && (!token || el.text.toLowerCase().includes(token)));
+      const passed = matches.length > 0;
+      return {
+        passed,
+        logs: passed ? matches.map((el) => `<${el.tag}>${el.text}</${el.tag}>`) : ['(Missing button/link text or href)'],
+        htmlState,
+        errorMessage: passed
+          ? undefined
+          : requireHref
+          ? `Set href="https://kidsmodo.dev" and text "${check.token}" inside <a>...</a>!`
+          : `Put "${check.token}" inside <button>...</button>!`,
+      };
+    }
+
+    case 'html_list': {
+      const htmlState = parseHtmlState(code);
+      const target = check.num ?? 3;
+      const cleaned = stripHtmlComments(code);
+      const hasUlOrOl = /<(ul|ol)\b[^>]*>[\s\S]*<\/\1>/i.test(cleaned);
+      const items = htmlState.elements.filter((el) => el.tag === 'li' && el.text.trim().length > 0);
+      const passed = hasUlOrOl && items.length >= target;
+      return {
+        passed,
+        logs: [`List items: ${items.length}/${target}`],
+        htmlState,
+        errorMessage: passed ? undefined : `Add at least ${target} <li>...</li> items inside <ul>...</ul>!`,
+      };
+    }
+
+    case 'html_style_card': {
+      const htmlState = parseHtmlState(code);
+      const targetColor = normalizeColor(check.token || 'pink', '#FF5DB1').toLowerCase();
+      const hasText = htmlState.elements.some((el) => el.text.trim().length > 0);
+      const passed = htmlState.bgColor.toLowerCase() === targetColor && hasText;
+      return {
+        passed,
+        logs: [`Card background: ${htmlState.bgColor}`],
+        htmlState,
+        errorMessage: passed ? undefined : `Update style="background-color: ${check.token || 'pink'};" on your <div> card!`,
+      };
+    }
+
+    case 'html_full_page': {
+      const htmlState = parseHtmlState(code);
+      const token = (check.token || '').toLowerCase();
+      const hasHeading = htmlState.elements.some((el) => (el.tag === 'h1' || el.tag === 'h2') && el.text.trim().length > 0 && (!token || el.text.toLowerCase().includes(token)));
+      const hasPara = htmlState.elements.some((el) => el.tag === 'p' && el.text.trim().length > 0);
+      const hasBtn = htmlState.elements.some((el) => el.tag === 'button' && el.text.trim().length > 0);
+      const passed = hasHeading && hasPara && hasBtn;
+      return {
+        passed,
+        logs: [
+          `Heading: ${hasHeading ? 'OK' : 'Missing'}`,
+          `Paragraph: ${hasPara ? 'OK' : 'Missing'}`,
+          `Button: ${hasBtn ? 'OK' : 'Missing'}`,
+        ],
+        htmlState,
+        errorMessage: passed ? undefined : `Add <h1> containing "${check.token}", a <p> description, and a <button>!`,
       };
     }
   }

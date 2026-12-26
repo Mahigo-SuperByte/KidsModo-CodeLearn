@@ -1,4 +1,4 @@
-export type TrackId = 'python' | 'javascript' | 'pygame' | 'tkinter';
+export type TrackId = 'python' | 'javascript' | 'pygame' | 'tkinter' | 'html';
 
 export type LanguageCode = 'en' | 'bn' | 'hi' | 'es' | 'ja' | 'ko' | 'fr' | 'it';
 
@@ -92,6 +92,20 @@ export interface TkinterState {
   widgets: TkinterWidget[];
 }
 
+export interface HtmlElementNode {
+  tag: 'h1' | 'h2' | 'p' | 'strong' | 'a' | 'button' | 'li' | 'input' | 'div';
+  text: string;
+  href?: string;
+  bgColor?: string;
+  textColor?: string;
+}
+
+export interface HtmlState {
+  pageTitle: string;
+  bgColor: string;
+  elements: HtmlElementNode[];
+}
+
 export interface EvaluationResult {
   passed: boolean;
   logs: string[];
@@ -103,6 +117,7 @@ export interface EvaluationResult {
   itemsCollected?: string[];
   pygameState?: PygameState;
   tkinterState?: TkinterState;
+  htmlState?: HtmlState;
 }
 
 export interface PuzzleDef {
@@ -118,7 +133,7 @@ export interface PuzzleDef {
   ageTips: Record<AgeBand, string>;
   starterCode: string;
   solutionSnippet: string;
-  editorLanguage: 'python' | 'javascript';
+  editorLanguage: 'python' | 'javascript' | 'html';
   conceptTag: string;
   expectedCheck?: {
     kind:
@@ -140,7 +155,13 @@ export interface PuzzleDef {
       | 'tk_title'
       | 'tk_label_text'
       | 'tk_button_color'
-      | 'tk_full_form';
+      | 'tk_full_form'
+      | 'html_heading'
+      | 'html_paragraph'
+      | 'html_button_link'
+      | 'html_list'
+      | 'html_style_card'
+      | 'html_full_page';
     token?: string;
     num?: number;
     minNum?: number;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Star } from 'lucide-react';
-import type { EvaluationResult, PygameState, TkinterState, TrackId } from '../types';
+import { Globe, Star } from 'lucide-react';
+import type { EvaluationResult, HtmlState, PygameState, TkinterState, TrackId } from '../types';
 import { AvatarIcon } from './AvatarIcon';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -223,6 +223,141 @@ function TkinterPreview({ state }: { state: TkinterState }) {
   );
 }
 
+function HtmlBrowserPreview({ state }: { state: HtmlState }) {
+  const [clicks, setClicks] = useState(0);
+  const [inputs, setInputs] = useState<Record<number, string>>({});
+  const isDarkBg = state.bgColor.toLowerCase() === '#111118' || state.bgColor.toLowerCase() === '#a855f7' || state.bgColor.toLowerCase() === '#3b82f6';
+  const defaultFg = isDarkBg ? '#FFFFFF' : '#0F0F14';
+
+  return (
+    <div
+      className="w-full max-w-[380px] rounded-2xl border-4 border-[#0F0F14] overflow-hidden shadow-[0_8px_0_#09090D]"
+      data-testid="html-preview"
+    >
+      {/* Mini Browser Address Bar */}
+      <div className="bg-[#0F0F14] text-white px-3 py-2 flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FF5DB1]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#FFE135]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-white" />
+        </div>
+        <div className="flex-1 bg-[#1C1C28] rounded-lg px-2.5 py-1 text-[11px] font-code text-[#FFE135] flex items-center gap-1.5 truncate">
+          <Globe className="w-3 h-3 text-[#FF5DB1] shrink-0" />
+          <span className="truncate">kidsmodo://{state.pageTitle}</span>
+        </div>
+      </div>
+
+      {/* Rendered Safe Web Page Body */}
+      <div
+        className="min-h-[190px] p-4 flex flex-col items-start justify-start gap-2.5 transition-colors duration-300 text-left"
+        style={{ backgroundColor: state.bgColor, color: defaultFg }}
+      >
+        {state.elements.length === 0 && (
+          <div className="w-full text-center text-xs font-fredoka-body opacity-65 py-10">
+            Write HTML tags like &lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;, or &lt;button&gt; to see your live web page!
+          </div>
+        )}
+        {state.elements.map((el, idx) => {
+          const styleColor = el.textColor || defaultFg;
+          if (el.tag === 'h1') {
+            return (
+              <h1
+                key={`html-${idx}`}
+                className="text-xl sm:text-2xl font-bold leading-tight animate-km-pop"
+                style={{ color: styleColor }}
+              >
+                {el.text || '(empty <h1>)'}
+              </h1>
+            );
+          }
+          if (el.tag === 'h2') {
+            return (
+              <h2
+                key={`html-${idx}`}
+                className="text-lg font-bold leading-tight animate-km-pop"
+                style={{ color: styleColor }}
+              >
+                {el.text || '(empty <h2>)'}
+              </h2>
+            );
+          }
+          if (el.tag === 'p') {
+            return (
+              <p
+                key={`html-${idx}`}
+                className="text-sm font-fredoka-body leading-snug"
+                style={{ color: styleColor }}
+              >
+                {el.text || '(empty <p>)'}
+              </p>
+            );
+          }
+          if (el.tag === 'strong') {
+            return (
+              <strong key={`html-${idx}`} className="text-sm font-bold" style={{ color: styleColor }}>
+                {el.text}
+              </strong>
+            );
+          }
+          if (el.tag === 'li') {
+            return (
+              <div key={`html-${idx}`} className="flex items-center gap-2 text-sm font-fredoka-body pl-1" style={{ color: styleColor }}>
+                <span className="w-2 h-2 rounded-full bg-[#FF5DB1] shrink-0" />
+                <span>{el.text || '(empty item)'}</span>
+              </div>
+            );
+          }
+          if (el.tag === 'a') {
+            return (
+              <span
+                key={`html-${idx}`}
+                className="inline-flex items-center gap-1 text-sm font-bold underline decoration-2 text-[#0F0F14] bg-[#FFE135] px-2.5 py-1 rounded-lg border-2 border-[#0F0F14]"
+              >
+                {el.text || '(empty link)'}
+                {el.href && <span className="text-[10px] opacity-70 font-code">↗</span>}
+              </span>
+            );
+          }
+          if (el.tag === 'input') {
+            return (
+              <input
+                key={`html-${idx}`}
+                type="text"
+                value={inputs[idx] || ''}
+                onChange={(e) => setInputs((prev) => ({ ...prev, [idx]: e.target.value }))}
+                placeholder={el.text || 'Type here...'}
+                className="w-full max-w-[240px] rounded-lg border-2 border-[#0F0F14] bg-white px-2.5 py-1.5 text-xs text-[#0F0F14] font-fredoka-body outline-none focus:ring-2 focus:ring-[#FF5DB1]"
+              />
+            );
+          }
+          return (
+            <button
+              key={`html-${idx}`}
+              type="button"
+              onClick={() => {
+                soundEngine.playButton();
+                setClicks((c) => c + 1);
+              }}
+              className="btn-3d rounded-xl px-4 py-1.5 text-xs sm:text-sm border-3 border-[#0F0F14] shadow-[0_3px_0_#0F0F14] cursor-pointer"
+              style={{
+                backgroundColor: el.bgColor || '#FF5DB1',
+                color: el.textColor || '#FFFFFF',
+              }}
+            >
+              {el.text || '(empty button)'}
+            </button>
+          );
+        })}
+        {clicks > 0 && (
+          <div className="text-[11px] font-bold font-fredoka-body opacity-80">
+            Web button clicked {clicks} {clicks === 1 ? 'time' : 'times'}!
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LivePreviewStage({
   track,
   avatarId,
@@ -251,6 +386,12 @@ export function LivePreviewStage({
     widgets: [],
   };
 
+  const defaultHtml: HtmlState = {
+    pageTitle: 'my-page.html',
+    bgColor: '#FFFFFF',
+    elements: [],
+  };
+
   const steps = Math.min(6, Math.max(0, evaluation?.robotSteps ?? 0));
   const collected = evaluation?.itemsCollected ?? [];
 
@@ -271,6 +412,8 @@ export function LivePreviewStage({
           <PygameCanvas state={evaluation?.pygameState || defaultPygame} />
         ) : track === 'tkinter' ? (
           <TkinterPreview state={evaluation?.tkinterState || defaultTkinter} />
+        ) : track === 'html' ? (
+          <HtmlBrowserPreview state={evaluation?.htmlState || defaultHtml} />
         ) : (
           <div className="w-full flex flex-col items-center gap-4 py-2">
             {/* Speech Bubble */}

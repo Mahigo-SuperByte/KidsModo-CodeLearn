@@ -440,7 +440,7 @@ app.put('/api/profile/progress', (req, res) => {
   }
 
   if (body.completedPuzzles && typeof body.completedPuzzles === 'object' && !Array.isArray(body.completedPuzzles)) {
-    const allowedTracks = new Set(['python', 'javascript', 'pygame', 'tkinter']);
+    const allowedTracks = new Set(['python', 'javascript', 'pygame', 'tkinter', 'html']);
     for (const [id, rec] of Object.entries(body.completedPuzzles)) {
       if (!/^[a-z0-9_-]{1,40}$/.test(id) || !rec || typeof rec !== 'object') continue;
       const r = rec as Partial<CompletedPuzzleRecord>;
@@ -493,7 +493,7 @@ app.put('/api/profile/progress', (req, res) => {
   }
 
   if (Array.isArray(body.examResults)) {
-    const allowedTracks = new Set(['python', 'javascript', 'pygame', 'tkinter']);
+    const allowedTracks = new Set(['python', 'javascript', 'pygame', 'tkinter', 'html']);
     const existingList = Array.isArray(account.examResults) ? account.examResults : [];
     const byId = new Map<string, ExamResultRecord>();
     for (const item of existingList) {

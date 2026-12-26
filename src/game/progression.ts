@@ -113,6 +113,7 @@ export function evaluateUnlockedBadges(
   const jsCount = countCompletedInTrack(completedPuzzles, 'javascript');
   const pgCount = countCompletedInTrack(completedPuzzles, 'pygame');
   const tkCount = countCompletedInTrack(completedPuzzles, 'tkinter');
+  const htmlCount = countCompletedInTrack(completedPuzzles, 'html');
   const practiceSolved = extras?.practiceSolved ?? 0;
   const passedCleanExam = (extras?.examResults ?? []).some((e) => e.passed && e.violations === 0);
 
@@ -129,7 +130,10 @@ export function evaluateUnlockedBadges(
     ['pygame_king', pgCount >= 125],
     ['tkinter_builder', tkCount >= 5],
     ['tkinter_king', tkCount >= 125],
-    ['polyglot_kid', pyCount >= 1 && jsCount >= 1 && pgCount >= 1 && tkCount >= 1],
+    ['html_spark', htmlCount >= 5],
+    ['html_pro', htmlCount >= 100],
+    ['html_king', htmlCount >= 500],
+    ['polyglot_kid', pyCount >= 1 && jsCount >= 1 && pgCount >= 1 && tkCount >= 1 && htmlCount >= 1],
     ['practice_pro', practiceSolved >= 3],
     ['honest_scholar', passedCleanExam],
     ['king_coding_expert', totalCompleted >= TOTAL_PUZZLES],

@@ -1,4 +1,4 @@
-import { Code2, Flame, Gamepad2, Layout, Play, ShieldCheck, Star, Target, Terminal, Trophy, Zap } from 'lucide-react';
+import { Code2, Flame, Gamepad2, Globe, Layout, Play, ShieldCheck, Star, Target, Terminal, Trophy, Zap } from 'lucide-react';
 import type { TrackId, UserProfile } from '../types';
 import { BADGES, PUZZLES, TRACKS } from '../game/puzzles';
 import { countCompletedInTrack, getLevelInfo } from '../game/progression';
@@ -20,6 +20,7 @@ function TrackIcon({ id, className }: { id: TrackId; className?: string }) {
     case 'javascript': return <Zap className={className} />;
     case 'pygame': return <Gamepad2 className={className} />;
     case 'tkinter': return <Layout className={className} />;
+    case 'html': return <Globe className={className} />;
   }
 }
 
@@ -92,9 +93,9 @@ export function ConsoleHub({
         </div>
       </section>
 
-      {/* 4 Coding Game Tracks */}
+      {/* 5 Coding Game Tracks */}
       <section aria-label="Coding Game Tracks">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {TRACKS.map((track, idx) => {
             const solved = countCompletedInTrack(user.completedPuzzles, track.id);
             const total = PUZZLES.filter((p) => p.track === track.id).length;
@@ -215,9 +216,9 @@ export function ConsoleHub({
             <Code2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm sm:text-base text-white">500 Quests to King Coding Expert</div>
+            <div className="text-sm sm:text-base text-white">{PUZZLES.length.toLocaleString()} Quests · 500 HTML Minigames to King HTML Expert</div>
             <div className="text-xs text-white/70 font-fredoka-body">
-              Python · JavaScript · Pygame · Tkinter — 5 Duolingo-style units per track
+              Python · JavaScript · Pygame · Tkinter · HTML — 5 Duolingo-style units per track
             </div>
           </div>
         </div>

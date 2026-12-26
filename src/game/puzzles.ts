@@ -37,6 +37,13 @@ export const TRACKS: TrackMeta[] = [
     accent: 'pink',
     tagline: 'Design real buttons, titles, and playful windows!',
   },
+  {
+    id: 'html',
+    name: 'HTML',
+    shortTag: '500 Quests',
+    accent: 'yellow',
+    tagline: 'Build web pages, links, lists, and colorful cards!',
+  },
 ];
 
 export const UNIT_TITLES: Record<TrackId, string[]> = {
@@ -67,6 +74,13 @@ export const UNIT_TITLES: Record<TrackId, string[]> = {
     'Unit 3 · Clicky Buttons',
     'Unit 4 · Entry Forms',
     'Unit 5 · King GUI Arena',
+  ],
+  html: [
+    'Unit 1 · Headings & Text',
+    'Unit 2 · Buttons & Links',
+    'Unit 3 · Fun Lists',
+    'Unit 4 · Colorful Cards',
+    'Unit 5 · King HTML Arena',
   ],
 };
 
@@ -100,6 +114,25 @@ const TK_TITLES = ['Hero App', 'Star Pad', 'Color Box', 'Game Hub', 'Pet Shop', 
 const TK_LABELS = ['Welcome!', 'Hello Coder!', 'Press Go!', 'Level Up!', 'Awesome!', 'Ready?', 'Good Job!', 'Start Quest', 'Keep Going!', 'Super Star!'];
 const TK_BTN_COLORS = ['pink', 'yellow', 'blue', 'green', 'orange', 'purple'];
 const TK_BTN_LABELS = ['Play Now', 'Go!', 'Launch', 'Boost', 'Start', 'Jump', 'Score', 'Next', 'Cheer', 'Win!'];
+const HTML_WORDS = ['Rocket', 'Star', 'Planet', 'Rainbow', 'Galaxy', 'Pixel', 'Robot', 'Arcade', 'Castle', 'Dragon', 'Ocean', 'Comet', 'Melody', 'Jungle', 'Spark', 'Hero', 'Treasure', 'Sunny', 'Cloud', 'Crown', 'Panda', 'Laser', 'Magic', 'Adventure', 'Kingdom'];
+const HTML_BTN_WORDS = ['Explore', 'Play Now', 'Visit', 'Join Club', 'Go!', 'Open Map', 'Boost', 'Launch', 'Level Up', 'Shine'];
+const HTML_COLORS = ['pink', 'yellow', 'blue', 'green', 'purple', 'orange'];
+
+function htmlDifficultyForOrder(order: number): Difficulty {
+  if (order <= 100) return 'Easy';
+  if (order <= 200) return 'Medium';
+  if (order <= 300) return 'Pro';
+  if (order <= 400) return 'Expert';
+  return 'King';
+}
+
+function htmlXpForOrder(order: number): number {
+  if (order <= 100) return 50 + (order % 5) * 5;
+  if (order <= 200) return 75 + (order % 5) * 5;
+  if (order <= 300) return 100 + (order % 5) * 5;
+  if (order <= 400) return 125 + (order % 5) * 5;
+  return 160 + (order % 5) * 10;
+}
 
 // Build 125 progressive puzzles for Python
 function buildPythonTrack(): PuzzleDef[] {
@@ -652,14 +685,216 @@ function buildTkinterTrack(): PuzzleDef[] {
   return list;
 }
 
+// Build 500 progressive puzzles for HTML (100 quests x 5 units -> King HTML Expert)
+function buildHtmlTrack(): PuzzleDef[] {
+  const list: PuzzleDef[] = [];
+  for (let order = 1; order <= 500; order++) {
+    const unit = Math.floor((order - 1) / 100) + 1;
+    const unitTitle = UNIT_TITLES.html[unit - 1];
+    const word = HTML_WORDS[(order - 1) % HTML_WORDS.length];
+    const btnWord = HTML_BTN_WORDS[(order - 1) % HTML_BTN_WORDS.length];
+    const cardColor = HTML_COLORS[(order - 1) % HTML_COLORS.length];
+    const difficulty = htmlDifficultyForOrder(order);
+    const xpReward = htmlXpForOrder(order);
+
+    if (order === 1) {
+      list.push({
+        id: 'html-1',
+        track: 'html',
+        order,
+        unit,
+        unitTitle,
+        title: 'Hello Web World!',
+        difficulty: 'Easy',
+        xpReward: 60,
+        conceptTag: '<h1> heading',
+        editorLanguage: 'html',
+        goal: 'Write "Hello HTML!" inside the <h1></h1> heading tag!',
+        ageTips: {
+          '5-7': 'Type Hello HTML! right between <h1> and </h1>!',
+          '8-10': 'In HTML, <h1> makes the biggest headline on your web page.',
+          '11-14': 'Add text containing "Hello" inside an opening <h1> and closing </h1> tag.',
+        },
+        starterCode: '<!-- Make your first web headline! -->\n<h1></h1>\n',
+        solutionSnippet: '<h1>Hello HTML!</h1>',
+        expectedCheck: { kind: 'html_heading', token: 'hello' },
+      });
+      continue;
+    }
+
+    if (unit === 1) {
+      if (order % 2 === 1) {
+        list.push({
+          id: `html-${order}`,
+          track: 'html',
+          order,
+          unit,
+          unitTitle,
+          title: `Heading: ${word} #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: '<h1> tag',
+          editorLanguage: 'html',
+          goal: `Put "${word}" inside an <h1></h1> heading tag!`,
+          ageTips: {
+            '5-7': `Type ${word} between <h1> and </h1>!`,
+            '8-10': `Put "${word}" inside <h1>...</h1> to display a bold web title.`,
+            '11-14': `Render "${word}" in a top-level <h1> element.`,
+          },
+          starterCode: `<!-- HTML Quest #${order}: Show ${word} -->\n<h1></h1>\n`,
+          solutionSnippet: `<h1>${word}</h1>`,
+          expectedCheck: { kind: 'html_heading', token: word.toLowerCase() },
+        });
+      } else {
+        list.push({
+          id: `html-${order}`,
+          track: 'html',
+          order,
+          unit,
+          unitTitle,
+          title: `Story <p>: ${word} #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: '<p> paragraph',
+          editorLanguage: 'html',
+          goal: `Write a <p> paragraph mentioning "${word}"!`,
+          ageTips: {
+            '5-7': `Type Welcome to ${word}! inside <p></p>!`,
+            '8-10': `<p> creates a clean paragraph under your heading.`,
+            '11-14': `Add text containing "${word}" inside a <p>...</p> element.`,
+          },
+          starterCode: `<!-- HTML Quest #${order}: Add a paragraph -->\n<h1>${word}</h1>\n<p></p>\n`,
+          solutionSnippet: `<h1>${word}</h1>\n<p>Welcome to ${word}!</p>`,
+          expectedCheck: { kind: 'html_paragraph', token: word.toLowerCase() },
+        });
+      }
+    } else if (unit === 2) {
+      if (order % 2 === 1) {
+        list.push({
+          id: `html-${order}`,
+          track: 'html',
+          order,
+          unit,
+          unitTitle,
+          title: `Button: ${btnWord} #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: '<button>',
+          editorLanguage: 'html',
+          goal: `Put "${btnWord}" inside a <button></button> tag!`,
+          ageTips: {
+            '5-7': `Type ${btnWord} between <button> and </button>!`,
+            '8-10': `<button> creates a real clickable button in the browser preview.`,
+            '11-14': `Create a <button> element whose label contains "${btnWord}".`,
+          },
+          starterCode: `<!-- HTML Quest #${order}: Add a button -->\n<h1>${word}</h1>\n<button></button>\n`,
+          solutionSnippet: `<h1>${word}</h1>\n<button>${btnWord}</button>`,
+          expectedCheck: { kind: 'html_button_link', token: btnWord.toLowerCase() },
+        });
+      } else {
+        list.push({
+          id: `html-${order}`,
+          track: 'html',
+          order,
+          unit,
+          unitTitle,
+          title: `Web Link: ${btnWord} #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: '<a href="...">',
+          editorLanguage: 'html',
+          goal: `Create a link <a href="https://kidsmodo.dev">${btnWord}</a>!`,
+          ageTips: {
+            '5-7': `Put https://kidsmodo.dev in href="" and ${btnWord} between <a> and </a>!`,
+            '8-10': `The href="..." attribute tells an <a> link where to go.`,
+            '11-14': `Set a non-empty href attribute and label containing "${btnWord}" on <a>.`,
+          },
+          starterCode: `<!-- HTML Quest #${order}: Add a web link -->\n<h1>${word}</h1>\n<a href=""></a>\n`,
+          solutionSnippet: `<h1>${word}</h1>\n<a href="https://kidsmodo.dev">${btnWord}</a>`,
+          expectedCheck: { kind: 'html_button_link', token: btnWord.toLowerCase(), num: 1 },
+        });
+      }
+    } else if (unit === 3) {
+      const len = 2 + (order % 4);
+      list.push({
+        id: `html-${order}`,
+        track: 'html',
+        order,
+        unit,
+        unitTitle,
+        title: `${word} List (${len}) #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: '<ul> & <li>',
+        editorLanguage: 'html',
+        goal: `Add at least ${len} <li>...</li> items inside the <ul> list!`,
+        ageTips: {
+          '5-7': `Add more <li>Name</li> lines inside <ul> until you have ${len}!`,
+          '8-10': `<ul> stands for Unordered List and each bullet uses <li>...</li>.`,
+          '11-14': `Include >= ${len} non-empty <li> elements inside <ul>...</ul>.`,
+        },
+        starterCode: `<!-- HTML Quest #${order}: Add ${len} list items -->\n<h1>${word} Pack</h1>\n<ul>\n  <li>${word}</li>\n</ul>\n`,
+        solutionSnippet: `<h1>${word} Pack</h1>\n<ul>\n${Array.from({ length: len }, (_, i) => `  <li>${HTML_WORDS[(order + i) % HTML_WORDS.length]}</li>`).join('\n')}\n</ul>`,
+        expectedCheck: { kind: 'html_list', num: len },
+      });
+    } else if (unit === 4) {
+      list.push({
+        id: `html-${order}`,
+        track: 'html',
+        order,
+        unit,
+        unitTitle,
+        title: `Paint ${cardColor} Card #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'style color',
+        editorLanguage: 'html',
+        goal: `Style the card with background-color: ${cardColor};!`,
+        ageTips: {
+          '5-7': `Change white to ${cardColor} inside style="..."!`,
+          '8-10': `Use style="background-color: ${cardColor}; color: black;" to paint the box.`,
+          '11-14': `Update the inline style attribute on <div> to background-color: ${cardColor}.`,
+        },
+        starterCode: `<!-- HTML Quest #${order}: Paint the card ${cardColor} -->\n<div style="background-color: white; color: black;">\n  <h2>${word} Card</h2>\n</div>\n`,
+        solutionSnippet: `<div style="background-color: ${cardColor}; color: black;">\n  <h2>${word} Card</h2>\n</div>`,
+        expectedCheck: { kind: 'html_style_card', token: cardColor },
+      });
+    } else {
+      list.push({
+        id: `html-${order}`,
+        track: 'html',
+        order,
+        unit,
+        unitTitle,
+        title: `King Page: ${word} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'full web page',
+        editorLanguage: 'html',
+        goal: `Build a full page with <h1>${word} Page</h1>, a <p> description, and a <button>${btnWord}</button>!`,
+        ageTips: {
+          '5-7': `Fill in <h1>${word} Page</h1>, write text in <p>, and add <button>${btnWord}</button>!`,
+          '8-10': `Combine a heading <h1>, paragraph <p>, and clickable <button> inside your card.`,
+          '11-14': `Render <h1> containing "${word}", non-empty <p>, and non-empty <button>.`,
+        },
+        starterCode: `<!-- King HTML Quest #${order} -->\n<div style="background-color: ${cardColor};">\n  <h1></h1>\n  <p></p>\n  <!-- Add <button>${btnWord}</button> below! -->\n</div>\n`,
+        solutionSnippet: `<div style="background-color: ${cardColor};">\n  <h1>${word} Page</h1>\n  <p>Built by a King HTML Expert!</p>\n  <input type="text" placeholder="Your name" />\n  <button>${btnWord}</button>\n</div>`,
+        expectedCheck: { kind: 'html_full_page', token: word.toLowerCase() },
+      });
+    }
+  }
+  return list;
+}
+
 export const PUZZLES: PuzzleDef[] = [
   ...buildPythonTrack(),
   ...buildJavaScriptTrack(),
   ...buildPygameTrack(),
   ...buildTkinterTrack(),
+  ...buildHtmlTrack(),
 ];
 
-export const TOTAL_PUZZLES = PUZZLES.length; // 500!
+export const TOTAL_PUZZLES = PUZZLES.length; // 1000! (500 core + 500 HTML)
 
 export const BADGES: BadgeDef[] = [
   { id: 'first_spark', title: 'First Spark', description: 'Solve your very first coding puzzle!', icon: 'Sparkles', accent: 'yellow' },
@@ -674,10 +909,13 @@ export const BADGES: BadgeDef[] = [
   { id: 'pygame_king', title: 'Arcade King', description: 'Finish all 125 Pygame quests!', icon: 'Trophy', accent: 'yellow' },
   { id: 'tkinter_builder', title: 'Tkinter Builder', description: 'Complete 5 Tkinter quests.', icon: 'Layout', accent: 'pink' },
   { id: 'tkinter_king', title: 'GUI King', description: 'Finish all 125 Tkinter quests!', icon: 'Layers', accent: 'pink' },
-  { id: 'polyglot_kid', title: 'Polyglot Kid', description: 'Solve at least 1 quest in all 4 tracks!', icon: 'Globe', accent: 'white' },
+  { id: 'html_spark', title: 'HTML Spark', description: 'Complete 5 HTML web quests.', icon: 'Globe', accent: 'yellow' },
+  { id: 'html_pro', title: 'Web Page Pro', description: 'Complete 100 HTML minigames!', icon: 'Layers', accent: 'pink' },
+  { id: 'html_king', title: 'King HTML Expert', description: 'Conquer all 500 HTML minigames!', icon: 'Crown', accent: 'yellow' },
+  { id: 'polyglot_kid', title: 'Polyglot Kid', description: 'Solve at least 1 quest in all 5 tracks!', icon: 'Globe', accent: 'white' },
   { id: 'practice_pro', title: 'Dojo Starter', description: 'Finish 3 Practice Dojo drills!', icon: 'Target', accent: 'yellow' },
   { id: 'honest_scholar', title: 'Honest Coder', description: 'Pass a vExam with zero violations!', icon: 'ShieldCheck', accent: 'white' },
-  { id: 'king_coding_expert', title: 'King Coding Expert', description: 'Conquer all 500 KidsModo minigames!', icon: 'Award', accent: 'yellow' },
+  { id: 'king_coding_expert', title: 'King Coding Expert', description: 'Conquer all 1,000 KidsModo minigames!', icon: 'Award', accent: 'yellow' },
 ];
 
 export function getPuzzlesByTrack(track: TrackId): PuzzleDef[] {

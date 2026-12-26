@@ -28,6 +28,10 @@ function ensureTheme(monacoInstance: typeof monaco) {
     inherit: true,
     rules: [
       { token: 'keyword', foreground: 'FFE135', fontStyle: 'bold' },
+      { token: 'tag', foreground: 'FF5DB1', fontStyle: 'bold' },
+      { token: 'attribute.name', foreground: 'FFE135' },
+      { token: 'attribute.value', foreground: 'FFFFFF' },
+      { token: 'delimiter.html', foreground: 'FFE135' },
       { token: 'string', foreground: 'FF5DB1' },
       { token: 'number', foreground: 'FFE135' },
       { token: 'comment', foreground: '7E809B', fontStyle: 'italic' },
@@ -50,6 +54,7 @@ const SANDBOX_STARTERS: Record<TrackId, string> = {
   javascript: `// Freeform JavaScript Sandbox!\nlet score = 25;\nconsole.log("KidsModo Ready!");\nconsole.log(score);`,
   pygame: `# Freeform Pygame Stage!\nscreen.fill("pink")\nsize = 44\nspeed_x = 4\nspeed_y = 3\nscore = 99\nshape = "star"\npygame.draw.circle(screen, "yellow", (160, 110), size)`,
   tkinter: `# Freeform Tkinter Window!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("My Cool App")\ntk.Label(root, text="Hello Coder!", fg="black").pack()\ntk.Entry(root).pack()\ntk.Button(root, text="Boost!", bg="pink", fg="white").pack()`,
+  html: `<!-- Freeform HTML Web Page! -->\n<div style="background-color: yellow;">\n  <h1>Hello HTML World!</h1>\n  <p>Edit tags to build your own web page!</p>\n  <ul>\n    <li>Headings &amp; Text</li>\n    <li>Lists &amp; Cards</li>\n  </ul>\n  <button>Click Me!</button>\n</div>`,
 };
 
 function pickRandomPuzzle(track: TrackId, excludeId?: string): PuzzleDef {
@@ -81,7 +86,7 @@ export function PracticeDojo({ user, t, onBack, onPracticeSolved }: PracticeDojo
   const [banner, setBanner] = useState<string | null>(null);
 
   const ageBand = getAgeBand(user.age);
-  const editorLanguage = useMemo(() => (track === 'javascript' ? 'javascript' : 'python'), [track]);
+  const editorLanguage = useMemo(() => (track === 'javascript' ? 'javascript' : track === 'html' ? 'html' : 'python'), [track]);
 
   const switchMode = (nextMode: 'drill' | 'sandbox') => {
     soundEngine.playButton();
@@ -301,7 +306,9 @@ export function PracticeDojo({ user, t, onBack, onPracticeSolved }: PracticeDojo
                 <span className="w-3 h-3 rounded-full bg-[#FFE135]" />
                 <span className="w-3 h-3 rounded-full bg-white" />
                 <span className="ml-2 text-xs font-code text-white/80">
-                  {mode === 'sandbox' ? `sandbox.${editorLanguage === 'python' ? 'py' : 'js'}` : `drill-${drillPuzzle.id}.${editorLanguage === 'python' ? 'py' : 'js'}`}
+                  {mode === 'sandbox'
+                    ? `sandbox.${editorLanguage === 'python' ? 'py' : editorLanguage === 'html' ? 'html' : 'js'}`
+                    : `drill-${drillPuzzle.id}.${editorLanguage === 'python' ? 'py' : editorLanguage === 'html' ? 'html' : 'js'}`}
                 </span>
               </div>
               <button

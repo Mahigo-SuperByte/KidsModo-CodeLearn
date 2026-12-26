@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Calendar, Dices, Globe, Play, Sparkles, UserCheck, UserPlus, Volume2 } from 'lucide-react';
 import type { LanguageCode, UserProfile } from '../types';
 import type { TranslationDict } from '../i18n/translations';
+import { TOTAL_PUZZLES } from '../game/puzzles';
 import { calculateAgeFromBirthDate } from '../game/progression';
 import { signInAccount, signUpAccount } from '../utils/api';
 import {
@@ -209,16 +210,17 @@ export function StartupScreen({
             Code<span className="text-[#FFE135]">Learn</span>
           </h1>
           <p className="mt-3 text-lg sm:text-xl text-white/90 font-fredoka-body max-w-md">
-            {t.appSubtitle} Python, JavaScript, Pygame &amp; Tkinter built like a playful console.
+            {t.appSubtitle} Python, JavaScript, Pygame, Tkinter &amp; HTML built like a playful console.
           </p>
 
           {/* Track preview tiles */}
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-md">
+          <div className="mt-6 grid grid-cols-3 sm:grid-cols-5 gap-2.5 w-full max-w-lg">
             {[
               { name: 'Python', bg: 'bg-[#FFE135] text-[#0F0F14]' },
               { name: 'JS', bg: 'bg-[#FF5DB1] text-white' },
               { name: 'Pygame', bg: 'bg-white text-[#0F0F14]' },
               { name: 'Tkinter', bg: 'bg-[#FFE135] text-[#0F0F14]' },
+              { name: 'HTML', bg: 'bg-[#FF5DB1] text-white' },
             ].map((item) => (
               <div
                 key={item.name}
@@ -257,7 +259,7 @@ export function StartupScreen({
                       <div className="min-w-0 leading-tight">
                         <div className="text-sm font-bold text-white truncate">{acc.childName}</div>
                         <div className="text-[11px] font-fredoka-body text-white/65 tabular-nums truncate">
-                          {acc.xp} XP · {Object.keys(acc.completedPuzzles || {}).length}/500 · {acc.isDemo ? 'Demo' : `@${acc.username}`}
+                          {acc.xp} XP · {Object.keys(acc.completedPuzzles || {}).length}/{TOTAL_PUZZLES} · {acc.isDemo ? 'Demo' : `@${acc.username}`}
                         </div>
                       </div>
                     </div>

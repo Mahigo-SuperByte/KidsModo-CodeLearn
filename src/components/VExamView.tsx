@@ -32,6 +32,10 @@ function ensureTheme(monacoInstance: typeof monaco) {
     inherit: true,
     rules: [
       { token: 'keyword', foreground: 'FFE135', fontStyle: 'bold' },
+      { token: 'tag', foreground: 'FF5DB1', fontStyle: 'bold' },
+      { token: 'attribute.name', foreground: 'FFE135' },
+      { token: 'attribute.value', foreground: 'FFFFFF' },
+      { token: 'delimiter.html', foreground: 'FFE135' },
       { token: 'string', foreground: 'FF5DB1' },
       { token: 'number', foreground: 'FFE135' },
       { token: 'comment', foreground: '7E809B', fontStyle: 'italic' },
@@ -54,7 +58,7 @@ const MAX_VIOLATIONS = 3;
 const QUESTION_COUNT = 3;
 
 function buildExamQuestions(): PuzzleDef[] {
-  const tracks: TrackId[] = ['python', 'javascript', 'pygame', 'tkinter'];
+  const tracks: TrackId[] = ['python', 'javascript', 'pygame', 'tkinter', 'html'];
   const shuffled = [...tracks].sort(() => Math.random() - 0.5).slice(0, QUESTION_COUNT);
   return shuffled.map((tr) => {
     const easyAndMed = getPuzzlesByTrack(tr).filter((p) => p.order <= 40);
@@ -573,7 +577,7 @@ export function VExamView({ user, t, onBack, onExamCompleted }: VExamViewProps) 
             >
               <div className="bg-[#1C1C28] px-4 py-2.5 flex items-center justify-between border-b-2 border-white/10">
                 <span className="text-xs font-code text-white/80">
-                  exam-q{currentIdx + 1}.{currentQuestion.editorLanguage === 'python' ? 'py' : 'js'}
+                  exam-q{currentIdx + 1}.{currentQuestion.editorLanguage === 'python' ? 'py' : currentQuestion.editorLanguage === 'html' ? 'html' : 'js'}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF5DB1]">
                   <ShieldCheck className="w-3.5 h-3.5" />

@@ -291,6 +291,7 @@ export function normalizeTrackLabel(track: TrackId | string): string {
     case 'javascript': return 'JavaScript';
     case 'pygame': return 'Pygame';
     case 'tkinter': return 'Tkinter';
+    case 'html': return 'HTML';
     default: return String(track);
   }
 }

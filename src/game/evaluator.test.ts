@@ -12,22 +12,23 @@ import {
 import { mergeUserProfiles } from '../utils/idb';
 import { buildCertificateCode, buildCertificateSvg, escapeXml } from '../utils/certificate';
 
-test('curriculum contains exactly 500 minigames (125 per track)', () => {
-  assert.equal(TOTAL_PUZZLES, 500);
-  assert.equal(PUZZLES.length, 500);
+test('curriculum contains 1000 minigames (125x4 core + 500 HTML)', () => {
+  assert.equal(TOTAL_PUZZLES, 1000);
+  assert.equal(PUZZLES.length, 1000);
   for (const track of ['python', 'javascript', 'pygame', 'tkinter']) {
     assert.equal(PUZZLES.filter((p) => p.track === track).length, 125);
   }
+  assert.equal(PUZZLES.filter((p) => p.track === 'html').length, 500);
 });
 
-test('all 500 puzzle solutionSnippets pass their evaluator', () => {
+test('all 1000 puzzle solutionSnippets pass their evaluator', () => {
   for (const puzzle of PUZZLES) {
     const result = evaluatePuzzleCode(puzzle.id, puzzle.solutionSnippet);
     assert.equal(result.passed, true, `Expected ${puzzle.id} solution to pass, got: ${result.errorMessage}`);
   }
 });
 
-test('all 500 starterCodes fail before editing', () => {
+test('all 1000 starterCodes fail before editing', () => {
   for (const puzzle of PUZZLES) {
     const result = evaluatePuzzleCode(puzzle.id, puzzle.starterCode);
     assert.equal(result.passed, false, `Expected ${puzzle.id} starterCode to fail`);
@@ -40,13 +41,17 @@ test('empty code fails cleanly with message', () => {
   assert.ok(result.errorMessage && result.errorMessage.length > 0);
 });
 
-test('practice sandbox preview renders outputs across tracks', () => {
+test('practice sandbox preview renders outputs across tracks including HTML', () => {
   const py = previewSandboxCode('python', 'print("Yay!")');
   assert.equal(py.passed, true);
   assert.equal(py.logs[0], 'Yay!');
   const pg = previewSandboxCode('pygame', 'screen.fill("yellow")\nscore = 90');
   assert.equal(pg.pygameState?.bgColor, '#FFE135');
   assert.equal(pg.pygameState?.score, 90);
+  const html = previewSandboxCode('html', '<div style="background-color: pink;"><h1>My Site</h1><button>Go</button></div>');
+  assert.equal(html.passed, true);
+  assert.equal(html.htmlState?.bgColor, '#FF5DB1');
+  assert.equal(html.htmlState?.elements.length, 2);
 });
 
 test('level, stars, and streak calculations work correctly', () => {
@@ -64,22 +69,32 @@ test('level, stars, and streak calculations work correctly', () => {
   assert.equal(s3.streakDays, 1);
 });
 
-test('badge evaluator unlocks practice, honest exam, and polyglot badges', () => {
-  const partial = {
-    'py-1': { puzzleId: 'py-1', track: 'python' as const, completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
-    'js-1': { puzzleId: 'js-1', track: 'javascript' as const, completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
-    'pg-1': { puzzleId: 'pg-1', track: 'pygame' as const, completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
-    'tk-1': { puzzleId: 'tk-1', track: 'tkinter' as const, completedAt: '2026-01-01', attempts: 2, usedHint: true, stars: 2 },
+test('badge evaluator unlocks practice, honest exam, HTML Expert, and 5-track polyglot badges', () => {
+  const partial: Record<string, { puzzleId: string; track: 'python' | 'javascript' | 'pygame' | 'tkinter' | 'html'; completedAt: string; attempts: number; usedHint: boolean; stars: number }> = {
+    'py-1': { puzzleId: 'py-1', track: 'python', completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
+    'js-1': { puzzleId: 'js-1', track: 'javascript', completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
+    'pg-1': { puzzleId: 'pg-1', track: 'pygame', completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
+    'tk-1': { puzzleId: 'tk-1', track: 'tkinter', completedAt: '2026-01-01', attempts: 2, usedHint: true, stars: 2 },
+    'html-1': { puzzleId: 'html-1', track: 'html', completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 },
   };
   const res = evaluateUnlockedBadges(partial, [], {
     practiceSolved: 3,
-    examResults: [{ id: 'e1', completedAt: '2026-01-01', score: 3, total: 3, passed: true, secondsUsed: 60, violations: 0, tracks: ['python'] }],
+    examResults: [{ id: 'e1', completedAt: '2026-01-01', score: 3, total: 3, passed: true, secondsUsed: 60, violations: 0, tracks: ['python', 'html'] }],
   });
   assert.ok(res.badges.includes('first_spark'));
   assert.ok(res.badges.includes('polyglot_kid'));
   assert.ok(res.badges.includes('practice_pro'));
   assert.ok(res.badges.includes('honest_scholar'));
+  assert.ok(!res.badges.includes('html_king'));
   assert.ok(!res.badges.includes('king_coding_expert'));
+
+  for (let i = 2; i <= 500; i++) {
+    partial[`html-${i}`] = { puzzleId: `html-${i}`, track: 'html', completedAt: '2026-01-01', attempts: 1, usedHint: false, stars: 3 };
+  }
+  const kingHtmlRes = evaluateUnlockedBadges(partial, res.badges);
+  assert.ok(kingHtmlRes.badges.includes('html_spark'));
+  assert.ok(kingHtmlRes.badges.includes('html_pro'));
+  assert.ok(kingHtmlRes.badges.includes('html_king'));
 });
 
 test('mergeUserProfiles merges server and IndexedDB snapshots without losing progress', () => {
