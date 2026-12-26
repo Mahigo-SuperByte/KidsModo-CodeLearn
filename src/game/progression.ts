@@ -1,5 +1,5 @@
-import type { CompletedPuzzleRecord, TrackId, UserProfile } from '../types';
-import { PUZZLES } from './puzzles';
+import type { CompletedPuzzleRecord, ExamResultRecord, TrackId, UserProfile } from '../types';
+import { PUZZLES, TOTAL_PUZZLES } from './puzzles';
 
 export const XP_PER_LEVEL = 150;
 
@@ -22,7 +22,9 @@ const LEVEL_TITLES = [
   'GUI Creator',
   'Code Ninja',
   'Logic Hero',
-  'Coding Expert',
+  'Royal Coder',
+  'Coding Master',
+  'King Coding Expert',
 ];
 
 export function getLevelInfo(xp: number): LevelInfo {
@@ -32,15 +34,7 @@ export function getLevelInfo(xp: number): LevelInfo {
   const nextLevelXp = level * XP_PER_LEVEL;
   const progressPercent = Math.min(100, Math.round(((safeXp - levelStartXp) / XP_PER_LEVEL) * 100));
   const title = LEVEL_TITLES[Math.min(LEVEL_TITLES.length - 1, level - 1)];
-
-  return {
-    level,
-    title,
-    currentXp: safeXp,
-    levelStartXp,
-    nextLevelXp,
-    progressPercent,
-  };
+  return { level, title, currentXp: safeXp, levelStartXp, nextLevelXp, progressPercent };
 }
 
 export function calculateStars(attempts: number, usedHint: boolean): number {
@@ -57,33 +51,48 @@ export function countCompletedInTrack(
   return Object.keys(completedPuzzles).filter((id) => validIds.has(id)).length;
 }
 
+export function computeNextStreak(prevDate?: string, prevStreak = 0, now = new Date()): { streakDays: number; lastActiveDate: string } {
+  const today = now.toISOString().slice(0, 10);
+  if (!prevDate) return { streakDays: Math.max(1, prevStreak), lastActiveDate: today };
+  if (prevDate === today) return { streakDays: Math.max(1, prevStreak), lastActiveDate: today };
+  const prevMs = Date.parse(`${prevDate}T00:00:00Z`);
+  const todayMs = Date.parse(`${today}T00:00:00Z`);
+  const diffDays = Math.round((todayMs - prevMs) / 86400000);
+  if (diffDays === 1) return { streakDays: Math.max(1, prevStreak) + 1, lastActiveDate: today };
+  return { streakDays: 1, lastActiveDate: today };
+}
+
 export function evaluateUnlockedBadges(
   completedPuzzles: Record<string, CompletedPuzzleRecord>,
-  existingBadges: string[]
+  existingBadges: string[],
+  extras?: { practiceSolved?: number; examResults?: ExamResultRecord[] }
 ): { badges: string[]; newlyUnlocked: string[] } {
   const unlocked = new Set(existingBadges);
-  const completedList = Object.values(completedPuzzles);
-  const totalCompleted = completedList.length;
-
+  const totalCompleted = Object.keys(completedPuzzles).length;
   const pyCount = countCompletedInTrack(completedPuzzles, 'python');
   const jsCount = countCompletedInTrack(completedPuzzles, 'javascript');
   const pgCount = countCompletedInTrack(completedPuzzles, 'pygame');
   const tkCount = countCompletedInTrack(completedPuzzles, 'tkinter');
-  const hintFreeCount = completedList.filter((c) => !c.usedHint).length;
+  const practiceSolved = extras?.practiceSolved ?? 0;
+  const passedCleanExam = (extras?.examResults ?? []).some((e) => e.passed && e.violations === 0);
 
   const checks: [string, boolean][] = [
     ['first_spark', totalCompleted >= 1],
-    ['python_pal', pyCount >= 2],
-    ['python_master', pyCount >= 4],
-    ['js_jumper', jsCount >= 2],
-    ['js_master', jsCount >= 4],
-    ['pygame_maker', pgCount >= 2],
-    ['pygame_master', pgCount >= 4],
-    ['tkinter_builder', tkCount >= 2],
-    ['tkinter_master', tkCount >= 4],
+    ['ten_club', totalCompleted >= 10],
+    ['fifty_hero', totalCompleted >= 50],
+    ['hundred_legend', totalCompleted >= 100],
+    ['python_pal', pyCount >= 5],
+    ['python_king', pyCount >= 125],
+    ['js_jumper', jsCount >= 5],
+    ['js_king', jsCount >= 125],
+    ['pygame_maker', pgCount >= 5],
+    ['pygame_king', pgCount >= 125],
+    ['tkinter_builder', tkCount >= 5],
+    ['tkinter_king', tkCount >= 125],
     ['polyglot_kid', pyCount >= 1 && jsCount >= 1 && pgCount >= 1 && tkCount >= 1],
-    ['hint_free_pro', hintFreeCount >= 3],
-    ['coding_expert', totalCompleted >= PUZZLES.length],
+    ['practice_pro', practiceSolved >= 3],
+    ['honest_scholar', passedCleanExam],
+    ['king_coding_expert', totalCompleted >= TOTAL_PUZZLES],
   ];
 
   const newlyUnlocked: string[] = [];
@@ -93,11 +102,7 @@ export function evaluateUnlockedBadges(
       newlyUnlocked.push(id);
     }
   }
-
-  return {
-    badges: Array.from(unlocked),
-    newlyUnlocked,
-  };
+  return { badges: Array.from(unlocked), newlyUnlocked };
 }
 
 export function buildProgressCsv(user: UserProfile): string {
@@ -106,33 +111,15 @@ export function buildProgressCsv(user: UserProfile): string {
     if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
     return `"${str.replace(/"/g, '""')}"`;
   };
-
   const levelInfo = getLevelInfo(user.xp);
-  const headers = ['Child Name', 'Age', 'Level', 'Level Title', 'XP', 'Track', 'Puzzle ID', 'Stars', 'Attempts', 'Used Hint', 'Completed At'];
+  const headers = ['Child Name', 'Age', 'Level', 'Level Title', 'XP', 'Streak Days', 'Track', 'Puzzle ID', 'Stars', 'Attempts', 'Used Hint', 'Completed At'];
   const completed = Object.values(user.completedPuzzles);
   const rows = completed.length
     ? completed.map((c) =>
-        [
-          user.childName,
-          user.age,
-          levelInfo.level,
-          levelInfo.title,
-          user.xp,
-          c.track,
-          c.puzzleId,
-          c.stars,
-          c.attempts,
-          c.usedHint ? 'Yes' : 'No',
-          c.completedAt,
-        ]
+        [user.childName, user.age, levelInfo.level, levelInfo.title, user.xp, user.streakDays || 1, c.track, c.puzzleId, c.stars, c.attempts, c.usedHint ? 'Yes' : 'No', c.completedAt]
           .map(safeCell)
           .join(',')
       )
-    : [
-        [user.childName, user.age, levelInfo.level, levelInfo.title, user.xp, 'none', 'none', 0, 0, 'No', new Date().toISOString()]
-          .map(safeCell)
-          .join(','),
-      ];
-
+    : [[user.childName, user.age, levelInfo.level, levelInfo.title, user.xp, user.streakDays || 1, 'none', 'none', 0, 0, 'No', new Date().toISOString()].map(safeCell).join(',')];
   return [headers.join(','), ...rows].join('\n');
 }

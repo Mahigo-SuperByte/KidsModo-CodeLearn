@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
-import { ArrowLeft, ArrowRight, CheckCircle2, Lightbulb, Play, RotateCcw, Sparkles, Star, Wand2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Crown, Lightbulb, Play, RotateCcw, Sparkles, Star, Wand2 } from 'lucide-react';
 import type { EvaluationResult, PuzzleDef, TrackId, UserProfile } from '../types';
-import { getAgeBand, getPuzzlesByTrack, TRACKS } from '../game/puzzles';
+import { getAgeBand, getPuzzlesByTrack, getPuzzlesByTrackAndUnit, TRACKS, UNIT_TITLES } from '../game/puzzles';
 import { evaluatePuzzleCode } from '../game/evaluator';
 import type { TranslationDict } from '../i18n/translations';
 import { LivePreviewStage } from './LivePreviewStage';
@@ -48,11 +48,34 @@ interface TrackSelectProps {
 
 export function TrackSelectView({ track, user, t, onBack, onPickPuzzle }: TrackSelectProps) {
   const meta = TRACKS.find((tr) => tr.id === track)!;
-  const puzzles = getPuzzlesByTrack(track);
+  const allPuzzles = getPuzzlesByTrack(track);
+  const solvedTotal = allPuzzles.filter((p) => Boolean(user.completedPuzzles[p.id])).length;
+  const pct = Math.round((solvedTotal / Math.max(1, allPuzzles.length)) * 100);
+
+  // Pick the first unit that still has an unsolved quest by default
+  const [activeUnit, setActiveUnit] = useState<number>(() => {
+    const firstOpen = allPuzzles.find((p) => !user.completedPuzzles[p.id]);
+    return firstOpen?.unit || 1;
+  });
+
+  useEffect(() => {
+    const firstOpen = allPuzzles.find((p) => !user.completedPuzzles[p.id]);
+    setActiveUnit(firstOpen?.unit || 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track]);
+
+  const unitPuzzles = getPuzzlesByTrackAndUnit(track, activeUnit);
+  const unitTitle = UNIT_TITLES[track][activeUnit - 1] || `Unit ${activeUnit}`;
+  const unitSolved = unitPuzzles.filter((p) => Boolean(user.completedPuzzles[p.id])).length;
+  const nextUnsolvedInTrack = allPuzzles.find((p) => !user.completedPuzzles[p.id]) || unitPuzzles[0];
+
+  // Repeating gentle S-curve horizontal offsets (px) like Duolingo path
+  const S_OFFSETS = [0, 44, 72, 44, 0, -44, -72, -44];
 
   return (
-    <div className="space-y-5 animate-km-slide">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 animate-km-slide" data-testid="unit-path-view">
+      {/* Header + Track Progress */}
+      <div className="bg-[#181822] border-4 border-[#0F0F14] rounded-[28px] p-5 shadow-[0_8px_0_#09090D] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -60,78 +83,180 @@ export function TrackSelectView({ track, user, t, onBack, onPickPuzzle }: TrackS
               soundEngine.playButton();
               onBack();
             }}
-            className="btn-3d btn-3d-dark rounded-xl px-4 py-2.5 text-sm"
+            className="btn-3d btn-3d-dark rounded-xl px-4 py-2.5 text-sm shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t.back}</span>
           </button>
           <div>
-            <h1 className="text-3xl sm:text-4xl text-white">
-              {meta.name} <span className="text-[#FFE135]">Quest</span>
+            <h1 className="text-2xl sm:text-4xl text-white leading-tight">
+              {meta.name} <span className="text-[#FFE135]">Path</span>
             </h1>
-            <p className="text-sm text-white/75 font-fredoka-body">{meta.tagline}</p>
+            <p className="text-xs sm:text-sm text-white/75 font-fredoka-body">
+              {meta.tagline}
+            </p>
+          </div>
+        </div>
+
+        <div className="w-full md:w-[270px] space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-[#FF5DB1] inline-flex items-center gap-1">
+              <Crown className="w-3.5 h-3.5" />
+              King Progress
+            </span>
+            <span className="text-[#FFE135] tabular-nums">
+              {solvedTotal}/{allPuzzles.length} ({pct}%)
+            </span>
+          </div>
+          <div className="h-3.5 w-full rounded-full bg-[#0F0F14] overflow-hidden border-2 border-white/10">
+            <div
+              className="h-full bg-[#FFE135] transition-all duration-500"
+              style={{ width: `${pct}%` }}
+            />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {puzzles.map((p, idx) => {
-          const rec = user.completedPuzzles[p.id];
-          const isSolved = Boolean(rec);
+      {/* 5 Unit Selector Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        {[1, 2, 3, 4, 5].map((u) => {
+          const uList = getPuzzlesByTrackAndUnit(track, u);
+          const uDone = uList.filter((p) => Boolean(user.completedPuzzles[p.id])).length;
+          const active = activeUnit === u;
           return (
             <button
-              key={p.id}
+              key={u}
               type="button"
               onClick={() => {
                 soundEngine.playButton();
-                onPickPuzzle(p);
+                setActiveUnit(u);
               }}
-              onMouseEnter={() => soundEngine.playHover()}
-              className={`switch-tile text-left rounded-3xl border-4 border-[#0F0F14] p-5 flex flex-col justify-between min-h-[210px] cursor-pointer switch-focus animate-km-pop ${
-                isSolved
-                  ? 'bg-[#FFE135] text-[#0F0F14] shadow-[0_8px_0_#B59400]'
-                  : 'bg-[#181822] text-white shadow-[0_8px_0_#09090D]'
+              className={`btn-3d rounded-2xl py-2.5 px-3 text-left flex-col items-start gap-0.5 ${
+                active ? (u === 5 ? 'btn-3d-pink' : 'btn-3d-yellow') : 'btn-3d-dark'
               }`}
-              style={{ animationDelay: `${idx * 60}ms` }}
             >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                    isSolved ? 'bg-[#0F0F14] text-[#FFE135]' : 'bg-[#FF5DB1] text-white'
-                  }`}>
-                    #{p.order} · {p.difficulty}
-                  </span>
-                  {isSolved && <CheckCircle2 className="w-5 h-5 text-[#0F0F14]" />}
-                </div>
-                <h2 className="text-xl leading-snug">{p.title}</h2>
-                <div className={`text-xs font-code mt-1.5 ${isSolved ? 'text-[#0F0F14]/75' : 'text-[#FFE135]'}`}>
-                  {p.conceptTag}
-                </div>
-                <p className={`text-xs font-fredoka-body mt-2.5 ${isSolved ? 'text-[#0F0F14]/85' : 'text-white/75'}`}>
-                  {p.goal}
-                </p>
+              <div className="flex items-center justify-between w-full text-xs">
+                <span>Unit {u}</span>
+                <span className="tabular-nums opacity-85">
+                  {uDone}/{uList.length}
+                </span>
               </div>
-
-              <div className="mt-4 flex items-center justify-between">
-                <div className="flex items-center gap-0.5">
-                  {[1, 2, 3].map((n) => (
-                    <Star
-                      key={n}
-                      className={`w-4 h-4 ${
-                        rec && n <= rec.stars
-                          ? 'fill-[#FF5DB1] text-[#0F0F14]'
-                          : isSolved
-                          ? 'text-[#0F0F14]/30'
-                          : 'text-white/25'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs font-bold tabular-nums">+{p.xpReward} XP</span>
+              <div className={`text-[10px] font-fredoka-body truncate w-full ${active ? 'opacity-85' : 'text-white/60'}`}>
+                {UNIT_TITLES[track][u - 1]?.replace(/^Unit \d+ · /, '')}
               </div>
             </button>
           );
         })}
+      </div>
+
+      {/* Active Unit Banner */}
+      <div
+        className={`rounded-3xl border-4 border-[#0F0F14] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_6px_0_#09090D] ${
+          activeUnit === 5 ? 'bg-[#FF5DB1] text-white' : 'bg-[#FFE135] text-[#0F0F14]'
+        }`}
+      >
+        <div>
+          <div className="text-xs font-fredoka-body opacity-85">
+            {meta.name} · {unitSolved}/{unitPuzzles.length} Quests Completed
+          </div>
+          <h2 className="text-xl sm:text-2xl flex items-center gap-2">
+            {activeUnit === 5 && <Crown className="w-6 h-6" />}
+            <span>{unitTitle}</span>
+          </h2>
+        </div>
+        {nextUnsolvedInTrack && (
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playButton();
+              onPickPuzzle(nextUnsolvedInTrack);
+            }}
+            className="btn-3d btn-3d-dark rounded-2xl px-4 py-2.5 text-xs sm:text-sm"
+          >
+            <Play className="w-4 h-4 fill-current text-[#FFE135]" />
+            <span>Continue #{nextUnsolvedInTrack.order}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Winding Duolingo-Style Stepping Stone Path */}
+      <div className="bg-[#181822] border-4 border-[#0F0F14] rounded-[32px] py-8 px-4 sm:px-8 shadow-[0_10px_0_#09090D] relative overflow-hidden">
+        <div className="max-w-md mx-auto flex flex-col items-center gap-5">
+          {unitPuzzles.map((p, idx) => {
+            const rec = user.completedPuzzles[p.id];
+            const isSolved = Boolean(rec);
+            const isNext = nextUnsolvedInTrack?.id === p.id;
+            const isCapstone = p.order === 125;
+            const offset = S_OFFSETS[idx % S_OFFSETS.length];
+
+            return (
+              <div
+                key={p.id}
+                className="flex flex-col items-center w-full transition-transform"
+                style={{ transform: `translateX(${offset}px)` }}
+              >
+                <div className="relative flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playButton();
+                      onPickPuzzle(p);
+                    }}
+                    onMouseEnter={() => soundEngine.playHover()}
+                    aria-label={`Quest #${p.order}: ${p.title}`}
+                    className={`btn-3d rounded-full border-4 border-[#0F0F14] flex flex-col items-center justify-center relative cursor-pointer switch-focus ${
+                      isCapstone ? 'w-22 h-22' : 'w-18 h-18'
+                    } ${
+                      isSolved
+                        ? 'btn-3d-yellow'
+                        : isNext
+                        ? 'btn-3d-pink animate-km-float'
+                        : 'btn-3d-dark'
+                    }`}
+                  >
+                    {isCapstone ? (
+                      <Crown className="w-8 h-8" />
+                    ) : isSolved ? (
+                      <CheckCircle2 className="w-7 h-7" />
+                    ) : (
+                      <span className="text-lg font-bold tabular-nums">{p.order}</span>
+                    )}
+                    <span className="text-[10px] font-fredoka-body leading-none mt-0.5 tabular-nums opacity-85">
+                      +{p.xpReward}
+                    </span>
+                  </button>
+
+                  {/* Compact label beside the node */}
+                  <div
+                    className={`hidden sm:block absolute whitespace-nowrap rounded-xl border-2 border-[#0F0F14] px-2.5 py-1 text-left pointer-events-none ${
+                      offset >= 0 ? 'right-full mr-3 text-right' : 'left-full ml-3 text-left'
+                    } ${isNext ? 'bg-[#FFE135] text-[#0F0F14]' : 'bg-[#0F0F14]/90 text-white'}`}
+                  >
+                    <div className="text-xs font-bold leading-tight">{p.title}</div>
+                    <div className={`text-[10px] font-fredoka-body flex items-center gap-1 ${offset >= 0 ? 'justify-end' : 'justify-start'} ${isNext ? 'text-[#0F0F14]/80' : 'text-white/65'}`}>
+                      <span>{p.difficulty}</span>
+                      {rec && (
+                        <span className="inline-flex items-center gap-0.5 ml-1">
+                          {[1, 2, 3].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-2.5 h-2.5 ${n <= rec.stars ? 'fill-[#FF5DB1] text-[#0F0F14]' : 'text-white/25'}`}
+                            />
+                          ))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mobile short label underneath */}
+                <div className="sm:hidden text-[11px] font-fredoka-body text-white/80 mt-1 text-center">
+                  #{p.order} {p.title}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

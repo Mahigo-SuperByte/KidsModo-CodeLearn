@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppScreen, AudioMixerState, LanguageCode, PuzzleDef, TrackId, UserProfile } from './types';
+import type {
+  AppScreen,
+  AudioMixerState,
+  ExamResultRecord,
+  LanguageCode,
+  PuzzleDef,
+  TrackId,
+  UserProfile,
+} from './types';
 import { getLanguageMeta, getTranslations } from './i18n/translations';
-import { calculateStars, evaluateUnlockedBadges } from './game/progression';
+import { calculateStars, computeNextStreak, evaluateUnlockedBadges } from './game/progression';
 import { saveProgressToServer, signOutAccount } from './utils/api';
 import { soundEngine } from './audio/soundEngine';
 import { CustomCursor } from './components/CustomCursor';
@@ -9,9 +17,14 @@ import { StartupScreen } from './components/StartupScreen';
 import { JoyConShell } from './components/JoyConShell';
 import { ConsoleHub } from './components/ConsoleHub';
 import { CodeEditorStage, TrackSelectView } from './components/CodeEditorStage';
+import { PracticeDojo } from './components/PracticeDojo';
+import { VExamView } from './components/VExamView';
 import { BadgesView } from './components/BadgesView';
 import { ParentalControls } from './components/ParentalControls';
 import { LanguageModal, SoundMixerModal } from './components/Modals';
+
+const DEMO_STORAGE_KEY = 'km_demo_profile_v1';
+const LAST_USERNAME_KEY = 'km_last_username';
 
 function createDemoProfile(childName: string, age: number, avatarId: string, language: LanguageCode): UserProfile {
   const now = new Date().toISOString();
@@ -20,7 +33,7 @@ function createDemoProfile(childName: string, age: number, avatarId: string, lan
     username: 'demo_player',
     childName: childName || 'Alex',
     age: Math.min(14, Math.max(5, age || 8)),
-    avatarId: avatarId || 'cat',
+    avatarId: avatarId || 'bottts:MayaStar',
     createdAt: now,
     updatedAt: now,
     language,
@@ -32,8 +45,37 @@ function createDemoProfile(childName: string, age: number, avatarId: string, lan
     attemptsByPuzzle: {},
     unlockedBadges: [],
     totalPlaySeconds: 60,
+    streakDays: 0,
+    lastActiveDate: '',
+    practiceSolved: 0,
+    examResults: [],
     isDemo: true,
   };
+}
+
+function loadDemoProfile(fallbackName: string, fallbackAge: number, fallbackAvatar: string, language: LanguageCode): UserProfile {
+  try {
+    const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as UserProfile;
+      if (parsed && parsed.isDemo && typeof parsed.xp === 'number') {
+        return {
+          ...parsed,
+          childName: fallbackName || parsed.childName,
+          age: fallbackAge || parsed.age,
+          avatarId: fallbackAvatar || parsed.avatarId,
+          language,
+          streakDays: parsed.streakDays || 0,
+          lastActiveDate: parsed.lastActiveDate || '',
+          practiceSolved: parsed.practiceSolved || 0,
+          examResults: Array.isArray(parsed.examResults) ? parsed.examResults : [],
+        };
+      }
+    }
+  } catch {
+    // Ignore storage parse errors
+  }
+  return createDemoProfile(fallbackName, fallbackAge, fallbackAvatar, language);
 }
 
 export default function App() {
@@ -68,7 +110,7 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1' && !user) {
-      const demo = createDemoProfile('Maya', 8, 'bottts:MayaStar', language);
+      const demo = loadDemoProfile('Maya', 8, 'bottts:MayaStar', language);
       setUser(demo);
       setScreen('hub');
     }
@@ -84,17 +126,29 @@ export default function App() {
       });
     }, 15000);
     return () => window.clearInterval(timer);
-  }, [user !== null, screen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(user), screen]);
 
-  const persistIfServerUser = useCallback((nextUser: UserProfile) => {
-    if (!nextUser.isDemo) {
-      saveProgressToServer(nextUser).catch(() => {
-        // Keep optimistic UI state on transient offline moment
-      });
+  const persistUser = useCallback((nextUser: UserProfile) => {
+    if (nextUser.isDemo) {
+      try {
+        window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(nextUser));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return;
     }
+    saveProgressToServer(nextUser).catch(() => {
+      // Keep optimistic UI state on transient offline moment
+    });
   }, []);
 
   const handleAuthenticated = (authenticatedUser: UserProfile) => {
+    try {
+      window.localStorage.setItem(LAST_USERNAME_KEY, authenticatedUser.username);
+    } catch {
+      // Ignore storage errors
+    }
     setUser(authenticatedUser);
     const nextLang = (authenticatedUser.language as LanguageCode) || language;
     setLanguage(nextLang);
@@ -102,8 +156,9 @@ export default function App() {
   };
 
   const handleStartDemo = (childName: string, age: number, avatarId: string) => {
-    const demo = createDemoProfile(childName, age, avatarId, language);
+    const demo = loadDemoProfile(childName, age, avatarId, language);
     setUser(demo);
+    persistUser(demo);
     setScreen('hub');
   };
 
@@ -124,7 +179,7 @@ export default function App() {
     if (user) {
       const nextUser: UserProfile = { ...user, language: code };
       setUser(nextUser);
-      persistIfServerUser(nextUser);
+      persistUser(nextUser);
     }
   };
 
@@ -160,8 +215,12 @@ export default function App() {
       [puzzle.id]: (user.attemptsByPuzzle[puzzle.id] || 0) + attempts,
     };
 
+    const streak = computeNextStreak(user.lastActiveDate, user.streakDays || 0);
     const xpGain = alreadySolved ? 0 : puzzle.xpReward;
-    const { badges, newlyUnlocked } = evaluateUnlockedBadges(completedPuzzles, user.unlockedBadges);
+    const { badges, newlyUnlocked } = evaluateUnlockedBadges(completedPuzzles, user.unlockedBadges, {
+      practiceSolved: user.practiceSolved || 0,
+      examResults: user.examResults || [],
+    });
 
     const nextUser: UserProfile = {
       ...user,
@@ -169,11 +228,62 @@ export default function App() {
       completedPuzzles,
       attemptsByPuzzle,
       unlockedBadges: badges,
+      streakDays: streak.streakDays,
+      lastActiveDate: streak.lastActiveDate,
       updatedAt: new Date().toISOString(),
     };
 
     setUser(nextUser);
-    persistIfServerUser(nextUser);
+    persistUser(nextUser);
+    return newlyUnlocked;
+  };
+
+  const handlePracticeSolved = (xpReward: number): string[] => {
+    if (!user) return [];
+    const practiceSolved = (user.practiceSolved || 0) + 1;
+    const streak = computeNextStreak(user.lastActiveDate, user.streakDays || 0);
+    const { badges, newlyUnlocked } = evaluateUnlockedBadges(user.completedPuzzles, user.unlockedBadges, {
+      practiceSolved,
+      examResults: user.examResults || [],
+    });
+
+    const nextUser: UserProfile = {
+      ...user,
+      xp: user.xp + xpReward,
+      practiceSolved,
+      unlockedBadges: badges,
+      streakDays: streak.streakDays,
+      lastActiveDate: streak.lastActiveDate,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setUser(nextUser);
+    persistUser(nextUser);
+    return newlyUnlocked;
+  };
+
+  const handleExamCompleted = (result: ExamResultRecord): string[] => {
+    if (!user) return [];
+    const examResults = [result, ...(user.examResults || [])].slice(0, 100);
+    const streak = computeNextStreak(user.lastActiveDate, user.streakDays || 0);
+    const xpGain = result.passed ? (result.violations === 0 ? 120 : 75) : 15;
+    const { badges, newlyUnlocked } = evaluateUnlockedBadges(user.completedPuzzles, user.unlockedBadges, {
+      practiceSolved: user.practiceSolved || 0,
+      examResults,
+    });
+
+    const nextUser: UserProfile = {
+      ...user,
+      xp: user.xp + xpGain,
+      examResults,
+      unlockedBadges: badges,
+      streakDays: streak.streakDays,
+      lastActiveDate: streak.lastActiveDate,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setUser(nextUser);
+    persistUser(nextUser);
     return newlyUnlocked;
   };
 
@@ -233,6 +343,8 @@ export default function App() {
                 setScreen('track');
               }}
               onOpenBadges={() => setScreen('badges')}
+              onOpenPractice={() => setScreen('practice')}
+              onOpenExam={() => setScreen('exam')}
             />
           )}
 
@@ -267,13 +379,34 @@ export default function App() {
             />
           )}
 
+          {screen === 'practice' && (
+            <PracticeDojo
+              user={user}
+              t={t}
+              onBack={() => setScreen('hub')}
+              onPracticeSolved={handlePracticeSolved}
+            />
+          )}
+
+          {screen === 'exam' && (
+            <VExamView
+              user={user}
+              t={t}
+              onBack={() => setScreen('hub')}
+              onExamCompleted={handleExamCompleted}
+            />
+          )}
+
           {screen === 'badges' && <BadgesView user={user} t={t} />}
 
           {screen === 'parental' && (
             <ParentalControls
               user={user}
               t={t}
-              onUserUpdated={(updated) => setUser(updated)}
+              onUserUpdated={(updated) => {
+                setUser(updated);
+                persistUser(updated);
+              }}
               onSignOut={handleSignOut}
             />
           )}

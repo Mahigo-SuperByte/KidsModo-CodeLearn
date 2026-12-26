@@ -1,4 +1,4 @@
-import type { AgeBand, BadgeDef, PuzzleDef, TrackId } from '../types';
+import type { AgeBand, BadgeDef, Difficulty, PuzzleDef, TrackId } from '../types';
 
 export interface TrackMeta {
   id: TrackId;
@@ -12,41 +12,63 @@ export const TRACKS: TrackMeta[] = [
   {
     id: 'python',
     name: 'Python',
-    shortTag: 'Code Basics',
+    shortTag: '125 Quests',
     accent: 'yellow',
     tagline: 'Talk to Robo-Cat with super clean Python lines!',
   },
   {
     id: 'javascript',
     name: 'JavaScript',
-    shortTag: 'Web Magic',
+    shortTag: '125 Quests',
     accent: 'pink',
     tagline: 'Power up web apps and teach sprites new tricks!',
   },
   {
     id: 'pygame',
     name: 'Pygame',
-    shortTag: '2D Games',
+    shortTag: '125 Quests',
     accent: 'yellow',
     tagline: 'Build bouncing heroes, colors, and game scores!',
   },
   {
     id: 'tkinter',
     name: 'Tkinter',
-    shortTag: 'App Windows',
+    shortTag: '125 Quests',
     accent: 'pink',
     tagline: 'Design real buttons, titles, and playful windows!',
   },
 ];
 
-export const AVATAR_OPTIONS = [
-  { id: 'cat', label: 'Robo Cat', color: '#FF5DB1' },
-  { id: 'bot', label: 'Bolt Bot', color: '#FFE135' },
-  { id: 'frog', label: 'Hop Frog', color: '#FFFFFF' },
-  { id: 'star', label: 'Star Kid', color: '#FFE135' },
-  { id: 'bear', label: 'Pixel Bear', color: '#FF5DB1' },
-  { id: 'rocket', label: 'Zoom Rocket', color: '#FFFFFF' },
-] as const;
+export const UNIT_TITLES: Record<TrackId, string[]> = {
+  python: [
+    'Unit 1 · First Words',
+    'Unit 2 · Magic Variables',
+    'Unit 3 · Turbo Loops',
+    'Unit 4 · Lists & Power Defs',
+    'Unit 5 · King Python Arena',
+  ],
+  javascript: [
+    'Unit 1 · Console Spark',
+    'Unit 2 · Let & Score Math',
+    'Unit 3 · Treasure Arrays',
+    'Unit 4 · Loops & If Rules',
+    'Unit 5 · King JS Arena',
+  ],
+  pygame: [
+    'Unit 1 · Paint the Stage',
+    'Unit 2 · Hero Sprites',
+    'Unit 3 · Speed & Bounce',
+    'Unit 4 · Arcade Scoreboards',
+    'Unit 5 · King Pygame Arena',
+  ],
+  tkinter: [
+    'Unit 1 · Window Titles',
+    'Unit 2 · Big Labels',
+    'Unit 3 · Clicky Buttons',
+    'Unit 4 · Entry Forms',
+    'Unit 5 · King GUI Arena',
+  ],
+};
 
 export function getAgeBand(age: number): AgeBand {
   if (age <= 7) return '5-7';
@@ -54,321 +76,616 @@ export function getAgeBand(age: number): AgeBand {
   return '11-14';
 }
 
+function difficultyForOrder(order: number): Difficulty {
+  if (order <= 25) return 'Easy';
+  if (order <= 50) return 'Medium';
+  if (order <= 75) return 'Pro';
+  if (order <= 100) return 'Expert';
+  return 'King';
+}
+
+function xpForOrder(order: number): number {
+  if (order <= 25) return 50 + (order % 5) * 5;
+  if (order <= 50) return 75 + (order % 5) * 5;
+  if (order <= 75) return 100 + (order % 5) * 5;
+  if (order <= 100) return 125 + (order % 5) * 5;
+  return 160 + (order % 5) * 10;
+}
+
+const PY_WORDS = ['Hello', 'Star', 'Cat', 'Zoom', 'Rocket', 'Jump', 'Happy', 'Spark', 'Hero', 'Glow', 'Music', 'Code', 'Magic', 'Sunny', 'Wave', 'Turbo', 'Smile', 'Power', 'Berry', 'Cloud', 'Pixel', 'Robot', 'Breeze', 'Crown', 'King'];
+const JS_WORDS = ['KidsModo', 'Spark', 'Jump', 'Coin', 'Gold', 'Dash', 'Wave', 'Shine', 'Boom', 'Bolt', 'Flip', 'Glow', 'Ninja', 'Rocket', 'Ruby', 'Mint', 'Hero', 'Beat', 'Jam', 'Sync', 'Peak', 'Core', 'Star', 'Win', 'King'];
+const PG_COLORS = ['pink', 'yellow', 'blue', 'green', 'purple', 'orange', 'white', 'gold', 'red'];
+const PG_SHAPES: ('circle' | 'square' | 'star')[] = ['circle', 'square', 'star'];
+const TK_TITLES = ['Hero App', 'Star Pad', 'Color Box', 'Game Hub', 'Pet Shop', 'Quiz Time', 'Beat Maker', 'Note Pad', 'Sky Game', 'Joy Desk', 'Fun Calc', 'Code Club', 'Robo Chat', 'Art Deck', 'Mini OS', 'King App'];
+const TK_LABELS = ['Welcome!', 'Hello Coder!', 'Press Go!', 'Level Up!', 'Awesome!', 'Ready?', 'Good Job!', 'Start Quest', 'Keep Going!', 'Super Star!'];
+const TK_BTN_COLORS = ['pink', 'yellow', 'blue', 'green', 'orange', 'purple'];
+const TK_BTN_LABELS = ['Play Now', 'Go!', 'Launch', 'Boost', 'Start', 'Jump', 'Score', 'Next', 'Cheer', 'Win!'];
+
+// Build 125 progressive puzzles for Python
+function buildPythonTrack(): PuzzleDef[] {
+  const list: PuzzleDef[] = [];
+  for (let order = 1; order <= 125; order++) {
+    const unit = Math.floor((order - 1) / 25) + 1;
+    const unitTitle = UNIT_TITLES.python[unit - 1];
+    const word = PY_WORDS[(order - 1) % PY_WORDS.length];
+    const targetNum = 3 + ((order * 2) % 25);
+    const difficulty = difficultyForOrder(order);
+    const xpReward = xpForOrder(order);
+
+    if (order === 1) {
+      list.push({
+        id: 'py-1',
+        track: 'python',
+        order,
+        unit,
+        unitTitle,
+        title: 'Hello Robo-Cat!',
+        difficulty: 'Easy',
+        xpReward: 60,
+        conceptTag: 'print()',
+        editorLanguage: 'python',
+        goal: 'Use print() to make Robo-Cat say "Hello"!',
+        ageTips: {
+          '5-7': 'Type print("Hello") inside the box and tap Run Code!',
+          '8-10': 'In Python, print("...") displays words on screen. Put "Hello" inside quotes.',
+          '11-14': 'Call print("Hello") with a string literal in quotes.',
+        },
+        starterCode: '# Make Robo-Cat talk!\nprint("")\n',
+        solutionSnippet: 'print("Hello")',
+        expectedCheck: { kind: 'py_print_contains', token: 'hello' },
+      });
+      continue;
+    }
+
+    if (unit === 1) {
+      list.push({
+        id: `py-${order}`,
+        track: 'python',
+        order,
+        unit,
+        unitTitle,
+        title: `Say "${word}" #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'print()',
+        editorLanguage: 'python',
+        goal: `Use print() to make Robo-Cat say "${word}"!`,
+        ageTips: {
+          '5-7': `Type "${word}" inside the quotes of print("")!`,
+          '8-10': `Put "${word}" between quotes inside print() to show it on stage.`,
+          '11-14': `Pass the string literal "${word}" to print().`,
+        },
+        starterCode: `# Lesson ${order}: say ${word}!\nprint("")\n`,
+        solutionSnippet: `print("${word}")`,
+        expectedCheck: { kind: 'py_print_contains', token: word.toLowerCase() },
+      });
+    } else if (unit === 2) {
+      const varName = order % 2 === 0 ? 'steps' : 'coins';
+      list.push({
+        id: `py-${order}`,
+        track: 'python',
+        order,
+        unit,
+        unitTitle,
+        title: `${varName === 'steps' ? 'Move' : 'Collect'} ${targetNum} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'variables',
+        editorLanguage: 'python',
+        goal: `Set ${varName} = ${targetNum} and print(${varName})!`,
+        ageTips: {
+          '5-7': `Change 0 to ${targetNum} and press Run!`,
+          '8-10': `Store ${targetNum} in the ${varName} variable, then print it.`,
+          '11-14': `Assign ${varName} = ${targetNum} and output ${varName} via print(${varName}).`,
+        },
+        starterCode: `# Lesson ${order}: store ${targetNum}\n${varName} = 0\nprint(${varName})\n`,
+        solutionSnippet: `${varName} = ${targetNum}\nprint(${varName})`,
+        expectedCheck: { kind: 'py_var_num', token: varName, num: targetNum },
+      });
+    } else if (unit === 3) {
+      const reps = 2 + (order % 6);
+      list.push({
+        id: `py-${order}`,
+        track: 'python',
+        order,
+        unit,
+        unitTitle,
+        title: `${word} Loop x${reps}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'for loop',
+        editorLanguage: 'python',
+        goal: `Loop range(${reps}) to print "${word}" ${reps} times!`,
+        ageTips: {
+          '5-7': `Change range(1) to range(${reps})!`,
+          '8-10': `Use for i in range(${reps}): and print("${word}") inside.`,
+          '11-14': `Iterate ${reps} times using range(${reps}) and emit "${word}".`,
+        },
+        starterCode: `# Repeat ${reps} times!\nfor i in range(1):\n    print("${word}")\n`,
+        solutionSnippet: `for i in range(${reps}):\n    print("${word}")`,
+        expectedCheck: { kind: 'py_loop_range', token: word.toLowerCase(), num: reps },
+      });
+    } else if (unit === 4) {
+      if (order % 2 === 0) {
+        const len = 3 + (order % 3);
+        list.push({
+          id: `py-${order}`,
+          track: 'python',
+          order,
+          unit,
+          unitTitle,
+          title: `List Pack (${len}) #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: 'lists',
+          editorLanguage: 'python',
+          goal: `Create a list named items with ${len} items and print(items)!`,
+          ageTips: {
+            '5-7': `Put ${len} words in [ ] separated by commas!`,
+            '8-10': `Fill items = [...] with at least ${len} strings.`,
+            '11-14': `Declare items as a Python list of >= ${len} elements and print(items).`,
+          },
+          starterCode: `# Put ${len} items inside items!\nitems = ["${word}"]\nprint(items)\n`,
+          solutionSnippet: `items = [${Array.from({ length: len }, (_, i) => `"${PY_WORDS[(order + i) % PY_WORDS.length]}"`).join(', ')}]\nprint(items)`,
+          expectedCheck: { kind: 'py_list_len', token: 'items', num: len },
+        });
+      } else {
+        const fn = 'boost';
+        list.push({
+          id: `py-${order}`,
+          track: 'python',
+          order,
+          unit,
+          unitTitle,
+          title: `Def ${word}! #${order}`,
+          difficulty,
+          xpReward,
+          conceptTag: 'def function',
+          editorLanguage: 'python',
+          goal: `Write def ${fn}(): printing "${word}!" and call ${fn}()!`,
+          ageTips: {
+            '5-7': `Print "${word}!" inside ${fn}, then call ${fn}().`,
+            '8-10': `Define def ${fn}():, indent print("${word}!"), and invoke ${fn}().`,
+            '11-14': `Create and call function ${fn}() printing "${word}!".`,
+          },
+          starterCode: `# Complete and call ${fn}()\ndef ${fn}():\n    print("")\n\n`,
+          solutionSnippet: `def ${fn}():\n    print("${word}!")\n\n${fn}()`,
+          expectedCheck: { kind: 'py_def_print', token: word.toLowerCase() },
+        });
+      }
+    } else {
+      const thresh = 20 + (order % 6) * 10;
+      list.push({
+        id: `py-${order}`,
+        track: 'python',
+        order,
+        unit,
+        unitTitle,
+        title: `King Rule: ${word} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'if + function',
+        editorLanguage: 'python',
+        goal: `Set power = ${thresh + 10}, check if power >= ${thresh}:, and print("${word}!")!`,
+        ageTips: {
+          '5-7': `Make power bigger than ${thresh} and print "${word}!"!`,
+          '8-10': `Set power above ${thresh} so the if condition triggers print("${word}!").`,
+          '11-14': `Satisfy if power >= ${thresh}: by assigning power >= ${thresh} and printing "${word}!".`,
+        },
+        starterCode: `# King Challenge #${order}\npower = 0\nif power >= ${thresh}:\n    print("")\n`,
+        solutionSnippet: `power = ${thresh + 10}\nif power >= ${thresh}:\n    print("${word}!")`,
+        expectedCheck: { kind: 'py_if_threshold', token: word.toLowerCase(), num: thresh },
+      });
+    }
+  }
+  return list;
+}
+
+// Build 125 progressive puzzles for JavaScript
+function buildJavaScriptTrack(): PuzzleDef[] {
+  const list: PuzzleDef[] = [];
+  for (let order = 1; order <= 125; order++) {
+    const unit = Math.floor((order - 1) / 25) + 1;
+    const unitTitle = UNIT_TITLES.javascript[unit - 1];
+    const word = JS_WORDS[(order - 1) % JS_WORDS.length];
+    const targetNum = 5 + ((order * 3) % 45);
+    const difficulty = difficultyForOrder(order);
+    const xpReward = xpForOrder(order);
+
+    if (order === 1) {
+      list.push({
+        id: 'js-1',
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: 'Console Spark!',
+        difficulty: 'Easy',
+        xpReward: 60,
+        conceptTag: 'console.log()',
+        editorLanguage: 'javascript',
+        goal: 'Use console.log("Hi KidsModo") to wake up the stage!',
+        ageTips: {
+          '5-7': 'Type Hi KidsModo inside the quotes and press Run!',
+          '8-10': 'JavaScript uses console.log("...") to print messages right away.',
+          '11-14': 'Invoke console.log() with the string "Hi KidsModo".',
+        },
+        starterCode: '// Say hi with JavaScript!\nconsole.log("");\n',
+        solutionSnippet: 'console.log("Hi KidsModo");',
+        expectedCheck: { kind: 'js_log_contains', token: 'kidsmodo' },
+      });
+      continue;
+    }
+
+    if (unit === 1) {
+      list.push({
+        id: `js-${order}`,
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: `Log "${word}" #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'console.log()',
+        editorLanguage: 'javascript',
+        goal: `Log "${word}" using console.log()!`,
+        ageTips: {
+          '5-7': `Type "${word}" inside the quotes!`,
+          '8-10': `Place "${word}" inside console.log("...").`,
+          '11-14': `Call console.log("${word}"); to print to the console.`,
+        },
+        starterCode: `// JS Lesson ${order}\nconsole.log("");\n`,
+        solutionSnippet: `console.log("${word}");`,
+        expectedCheck: { kind: 'js_log_contains', token: word.toLowerCase() },
+      });
+    } else if (unit === 2) {
+      const varName = order % 2 === 0 ? 'score' : 'points';
+      list.push({
+        id: `js-${order}`,
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: `Set ${varName} = ${targetNum}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'let / const',
+        editorLanguage: 'javascript',
+        goal: `Set let ${varName} = ${targetNum}; and console.log(${varName});!`,
+        ageTips: {
+          '5-7': `Change 0 to ${targetNum}!`,
+          '8-10': `Store ${targetNum} in ${varName} using let.`,
+          '11-14': `Assign ${targetNum} to ${varName} and log it.`,
+        },
+        starterCode: `// Give ${targetNum} ${varName}!\nlet ${varName} = 0;\nconsole.log(${varName});\n`,
+        solutionSnippet: `let ${varName} = ${targetNum};\nconsole.log(${varName});`,
+        expectedCheck: { kind: 'js_var_num', token: varName, num: targetNum },
+      });
+    } else if (unit === 3) {
+      const len = 3 + (order % 3);
+      list.push({
+        id: `js-${order}`,
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: `Gems Array (${len}) #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'arrays',
+        editorLanguage: 'javascript',
+        goal: `Put ${len} items inside const gems = [...] and console.log(gems);!`,
+        ageTips: {
+          '5-7': `Add ${len} words inside [ ] separated by commas!`,
+          '8-10': `Arrays hold multiple values inside square brackets.`,
+          '11-14': `Declare const gems with >= ${len} elements and log gems.`,
+        },
+        starterCode: `// Add ${len} gems!\nconst gems = ["ruby"];\nconsole.log(gems);\n`,
+        solutionSnippet: `const gems = [${Array.from({ length: len }, (_, i) => `"${JS_WORDS[(order + i) % JS_WORDS.length]}"`).join(', ')}];\nconsole.log(gems);`,
+        expectedCheck: { kind: 'js_array_len', token: 'gems', num: len },
+      });
+    } else if (unit === 4) {
+      const reps = 3 + (order % 5);
+      list.push({
+        id: `js-${order}`,
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: `For Loop x${reps} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'for loop',
+        editorLanguage: 'javascript',
+        goal: `Update the for loop to repeat ${reps} times (i < ${reps}) logging "${word}"!`,
+        ageTips: {
+          '5-7': `Change i < 1 to i < ${reps}!`,
+          '8-10': `The loop stops when i reaches ${reps}!`,
+          '11-14': `Set loop bound to i < ${reps} and console.log("${word}").`,
+        },
+        starterCode: `// Repeat ${reps} times!\nfor (let i = 0; i < 1; i++) {\n  console.log("${word}");\n}\n`,
+        solutionSnippet: `for (let i = 0; i < ${reps}; i++) {\n  console.log("${word}");\n}`,
+        expectedCheck: { kind: 'js_loop_count', token: word.toLowerCase(), num: reps },
+      });
+    } else {
+      const thresh = 40 + (order % 5) * 15;
+      list.push({
+        id: `js-${order}`,
+        track: 'javascript',
+        order,
+        unit,
+        unitTitle,
+        title: `King Win Check #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'function + if',
+        editorLanguage: 'javascript',
+        goal: `Inside checkWin(pts), log "${word}!" if pts >= ${thresh} and call checkWin(${thresh + 20});!`,
+        ageTips: {
+          '5-7': `Log "${word}!" and call checkWin(${thresh + 20})!`,
+          '8-10': `Use if (pts >= ${thresh}) and pass a bigger number to checkWin().`,
+          '11-14': `Write conditional branch pts >= ${thresh}, log "${word}!", and invoke with >= ${thresh}.`,
+        },
+        starterCode: `// King JS Challenge #${order}\nfunction checkWin(pts) {\n  if (pts >= ${thresh}) {\n    console.log("");\n  }\n}\n\ncheckWin(${thresh + 20});\n`,
+        solutionSnippet: `function checkWin(pts) {\n  if (pts >= ${thresh}) {\n    console.log("${word}!");\n  }\n}\n\ncheckWin(${thresh + 20});`,
+        expectedCheck: { kind: 'js_fn_if', token: word.toLowerCase(), num: thresh },
+      });
+    }
+  }
+  return list;
+}
+
+// Build 125 progressive puzzles for Pygame
+function buildPygameTrack(): PuzzleDef[] {
+  const list: PuzzleDef[] = [];
+  for (let order = 1; order <= 125; order++) {
+    const unit = Math.floor((order - 1) / 25) + 1;
+    const unitTitle = UNIT_TITLES.pygame[unit - 1];
+    const color = PG_COLORS[(order - 1) % PG_COLORS.length];
+    const shape = PG_SHAPES[(order - 1) % PG_SHAPES.length];
+    const difficulty = difficultyForOrder(order);
+    const xpReward = xpForOrder(order);
+
+    if (unit === 1) {
+      const targetColor = order === 1 ? 'pink' : color;
+      list.push({
+        id: `pg-${order}`,
+        track: 'pygame',
+        order,
+        unit,
+        unitTitle,
+        title: order === 1 ? 'Paint the Arena' : `Paint ${targetColor} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'screen.fill()',
+        editorLanguage: 'python',
+        goal: `Change screen.fill("black") to "${targetColor}" (or another bright color)!`,
+        ageTips: {
+          '5-7': `Swap "black" for "${targetColor}"!`,
+          '8-10': `screen.fill("${targetColor}") paints the whole game stage.`,
+          '11-14': `Pass "${targetColor}" to screen.fill() to update the canvas surface.`,
+        },
+        starterCode: `# Paint your Pygame stage!\nimport pygame\nscreen.fill("black")\npygame.draw.circle(screen, "yellow", (150, 110), 28)\n`,
+        solutionSnippet: `import pygame\nscreen.fill("${targetColor}")\npygame.draw.circle(screen, "yellow", (150, 110), 28)`,
+        expectedCheck: { kind: 'pg_color' },
+      });
+    } else if (unit === 2) {
+      const minR = 36 + (order % 24);
+      list.push({
+        id: `pg-${order}`,
+        track: 'pygame',
+        order,
+        unit,
+        unitTitle,
+        title: `Hero Size ${minR}+ #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'draw.circle()',
+        editorLanguage: 'python',
+        goal: `Draw a hero circle with radius ${minR} or bigger!`,
+        ageTips: {
+          '5-7': `Change 18 to ${minR + 4}!`,
+          '8-10': `The last number in draw.circle sets the sprite radius.`,
+          '11-14': `Set the radius parameter >= ${minR}.`,
+        },
+        starterCode: `# Make the hero bigger (${minR}+)\nimport pygame\nscreen.fill("black")\npygame.draw.circle(screen, "${color}", (160, 110), 18)\n`,
+        solutionSnippet: `import pygame\nscreen.fill("black")\npygame.draw.circle(screen, "${color}", (160, 110), ${minR + 4})`,
+        expectedCheck: { kind: 'pg_size_min', minNum: minR },
+      });
+    } else if (unit === 3) {
+      const sx = 3 + (order % 5);
+      const sy = 2 + (order % 4);
+      list.push({
+        id: `pg-${order}`,
+        track: 'pygame',
+        order,
+        unit,
+        unitTitle,
+        title: `Bounce (${sx}, ${sy}) #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'speed_x / motion',
+        editorLanguage: 'python',
+        goal: `Set speed_x = ${sx} and speed_y = ${sy} to bounce the hero!`,
+        ageTips: {
+          '5-7': `Change both 0s to ${sx} and ${sy}!`,
+          '8-10': `speed_x moves left/right and speed_y moves up/down.`,
+          '11-14': `Assign speed_x >= ${sx} and speed_y >= ${sy}.`,
+        },
+        starterCode: `# Bounce your hero!\nimport pygame\nscreen.fill("black")\nspeed_x = 0\nspeed_y = 0\npygame.draw.circle(screen, "${color}", (160, 110), 30)\n`,
+        solutionSnippet: `import pygame\nscreen.fill("black")\nspeed_x = ${sx}\nspeed_y = ${sy}\npygame.draw.circle(screen, "${color}", (160, 110), 30)`,
+        expectedCheck: { kind: 'pg_speed_min', num: sx, minNum: sy },
+      });
+    } else {
+      const scoreTarget = 50 + (order % 10) * 25;
+      const targetShape = shape === 'circle' ? 'star' : shape;
+      list.push({
+        id: `pg-${order}`,
+        track: 'pygame',
+        order,
+        unit,
+        unitTitle,
+        title: unit === 5 ? `King Arcade #${order}` : `Scoreboard ${scoreTarget}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'game loop + score',
+        editorLanguage: 'python',
+        goal: `Set score = ${scoreTarget}, speed_x = 5, shape = "${targetShape}", and size = 40!`,
+        ageTips: {
+          '5-7': `Update score to ${scoreTarget} and shape to "${targetShape}"!`,
+          '8-10': `Combine score, bounce speed, shape, and size to build your arcade.`,
+          '11-14': `Configure score >= ${scoreTarget}, speed_x >= 4, shape "${targetShape}", size >= 35.`,
+        },
+        starterCode: `# Arcade Challenge #${order}\nimport pygame\nscreen.fill("black")\nscore = 0\nspeed_x = 2\nspeed_y = 3\nshape = "circle"\nsize = 22\npygame.draw.circle(screen, "${color}", (160, 110), size)\n`,
+        solutionSnippet: `import pygame\nscreen.fill("black")\nscore = ${scoreTarget}\nspeed_x = 5\nspeed_y = 4\nshape = "${targetShape}"\nsize = 40\npygame.draw.circle(screen, "${color}", (160, 110), size)`,
+        expectedCheck: { kind: 'pg_score_shape', num: scoreTarget, shape: targetShape },
+      });
+    }
+  }
+  return list;
+}
+
+// Build 125 progressive puzzles for Tkinter
+function buildTkinterTrack(): PuzzleDef[] {
+  const list: PuzzleDef[] = [];
+  for (let order = 1; order <= 125; order++) {
+    const unit = Math.floor((order - 1) / 25) + 1;
+    const unitTitle = UNIT_TITLES.tkinter[unit - 1];
+    const titleStr = TK_TITLES[(order - 1) % TK_TITLES.length];
+    const labelStr = TK_LABELS[(order - 1) % TK_LABELS.length];
+    const btnColor = TK_BTN_COLORS[(order - 1) % TK_BTN_COLORS.length];
+    const btnLabel = TK_BTN_LABELS[(order - 1) % TK_BTN_LABELS.length];
+    const difficulty = difficultyForOrder(order);
+    const xpReward = xpForOrder(order);
+
+    if (unit === 1) {
+      list.push({
+        id: `tk-${order}`,
+        track: 'tkinter',
+        order,
+        unit,
+        unitTitle,
+        title: order === 1 ? 'Name Your Window' : `Title: ${titleStr} #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'root.title()',
+        editorLanguage: 'python',
+        goal: `Set root.title("${titleStr}") to rename the live window!`,
+        ageTips: {
+          '5-7': `Type "${titleStr}" inside root.title("...")!`,
+          '8-10': `root.title() changes the top bar caption of your app.`,
+          '11-14': `Pass a custom title string (not "Untitled") to root.title().`,
+        },
+        starterCode: `# Rename your app window!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("Untitled")\nroot.configure(bg="white")\n`,
+        solutionSnippet: `import tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="yellow")`,
+        expectedCheck: { kind: 'tk_title' },
+      });
+    } else if (unit === 2) {
+      list.push({
+        id: `tk-${order}`,
+        track: 'tkinter',
+        order,
+        unit,
+        unitTitle,
+        title: `Label "${labelStr}" #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'tk.Label()',
+        editorLanguage: 'python',
+        goal: `Create a tk.Label with text="${labelStr}" and .pack() it!`,
+        ageTips: {
+          '5-7': `Put "${labelStr}" inside text=""!`,
+          '8-10': `tk.Label displays words inside your desktop window.`,
+          '11-14': `Instantiate tk.Label(root, text="${labelStr}") and pack it.`,
+        },
+        starterCode: `# Add a Label!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="yellow")\nmsg = tk.Label(root, text="")\nmsg.pack()\n`,
+        solutionSnippet: `import tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="yellow")\nmsg = tk.Label(root, text="${labelStr}")\nmsg.pack()`,
+        expectedCheck: { kind: 'tk_label_text' },
+      });
+    } else if (unit === 3) {
+      list.push({
+        id: `tk-${order}`,
+        track: 'tkinter',
+        order,
+        unit,
+        unitTitle,
+        title: `${btnLabel} Button #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'tk.Button()',
+        editorLanguage: 'python',
+        goal: `Add a tk.Button with text="${btnLabel}" and bg="${btnColor}", then .pack() it!`,
+        ageTips: {
+          '5-7': `Type "${btnLabel}" and bg="${btnColor}"!`,
+          '8-10': `tk.Button makes a real clickable button in your mini app.`,
+          '11-14': `Configure tk.Button(root, text="${btnLabel}", bg="${btnColor}").pack().`,
+        },
+        starterCode: `# Add a clickable button!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="white")\ntk.Label(root, text="${labelStr}").pack()\nbtn = tk.Button(root, text="", bg="white")\nbtn.pack()\n`,
+        solutionSnippet: `import tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="white")\ntk.Label(root, text="${labelStr}").pack()\nbtn = tk.Button(root, text="${btnLabel}", bg="${btnColor}")\nbtn.pack()`,
+        expectedCheck: { kind: 'tk_button_color', token: btnColor },
+      });
+    } else {
+      list.push({
+        id: `tk-${order}`,
+        track: 'tkinter',
+        order,
+        unit,
+        unitTitle,
+        title: unit === 5 ? `King App Builder #${order}` : `Form App #${order}`,
+        difficulty,
+        xpReward,
+        conceptTag: 'Label + Entry + Button',
+        editorLanguage: 'python',
+        goal: `Build a full mini-app with a Label, an Entry box, and a Button all packed!`,
+        ageTips: {
+          '5-7': `Add tk.Entry(root).pack() between Label and Button!`,
+          '8-10': `Entry lets kids type their name right inside the app window.`,
+          '11-14': `Compose and pack tk.Label, tk.Entry, and tk.Button inside root.`,
+        },
+        starterCode: `# Build a complete app!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="yellow")\ntk.Label(root, text="${labelStr}").pack()\n# Add tk.Entry(root).pack() below!\n\ntk.Button(root, text="${btnLabel}", bg="pink").pack()\n`,
+        solutionSnippet: `import tkinter as tk\nroot = tk.Tk()\nroot.title("${titleStr}")\nroot.configure(bg="yellow")\ntk.Label(root, text="${labelStr}").pack()\ntk.Entry(root).pack()\ntk.Button(root, text="${btnLabel}", bg="pink").pack()`,
+        expectedCheck: { kind: 'tk_full_form' },
+      });
+    }
+  }
+  return list;
+}
+
 export const PUZZLES: PuzzleDef[] = [
-  // ===================== PYTHON =====================
-  {
-    id: 'py-1',
-    track: 'python',
-    order: 1,
-    title: 'Hello Robo-Cat!',
-    difficulty: 'Easy',
-    xpReward: 60,
-    conceptTag: 'print()',
-    editorLanguage: 'python',
-    goal: 'Use print() to make Robo-Cat say "Hello"!',
-    ageTips: {
-      '5-7': 'Type print("Hello") inside the box and tap Run Code!',
-      '8-10': 'In Python, print("...") displays words on screen. Put "Hello" inside quotes.',
-      '11-14': 'Call print("Hello") with a string literal in quotes to output text to stdout.',
-    },
-    starterCode: '# Make Robo-Cat talk!\nprint("")\n',
-    solutionSnippet: 'print("Hello")',
-  },
-  {
-    id: 'py-2',
-    track: 'python',
-    order: 2,
-    title: 'Move with a Variable',
-    difficulty: 'Easy',
-    xpReward: 75,
-    conceptTag: 'variables',
-    editorLanguage: 'python',
-    goal: 'Create a variable steps = 5 and print(steps) to walk 5 tiles!',
-    ageTips: {
-      '5-7': 'Change 0 to 5, then tap Run Code to watch Robo-Cat hop!',
-      '8-10': 'Variables store numbers like a toy box. Set steps = 5 so Robo-Cat reads it.',
-      '11-14': 'Assign the integer 5 to steps, then pass steps to print() so the stage advances.',
-    },
-    starterCode: '# Set steps to 5 to reach the star!\nsteps = 0\nprint(steps)\n',
-    solutionSnippet: 'steps = 5\nprint(steps)',
-  },
-  {
-    id: 'py-3',
-    track: 'python',
-    order: 3,
-    title: 'Star Loop Turbo',
-    difficulty: 'Medium',
-    xpReward: 100,
-    conceptTag: 'for loop',
-    editorLanguage: 'python',
-    goal: 'Use a for loop with range(4) to print "Star" 4 times!',
-    ageTips: {
-      '5-7': 'Type range(4) and print("Star") to grab 4 glowing stars!',
-      '8-10': 'A for loop repeats code! Use for i in range(4): and indent print("Star").',
-      '11-14': 'Iterate 4 times using range(4) and print "Star" on each iteration.',
-    },
-    starterCode: '# Collect 4 stars with a loop!\nfor i in range(1):\n    print("Star")\n',
-    solutionSnippet: 'for i in range(4):\n    print("Star")',
-  },
-  {
-    id: 'py-4',
-    track: 'python',
-    order: 4,
-    title: 'Power-Up Function',
-    difficulty: 'Expert',
-    xpReward: 140,
-    conceptTag: 'def function',
-    editorLanguage: 'python',
-    goal: 'Define def boost(): that prints "Zoom!" and call boost()!',
-    ageTips: {
-      '5-7': 'Make a helper named boost that says "Zoom!", then call boost().',
-      '8-10': 'Functions bundle steps together! Write def boost():, print("Zoom!"), then call boost().',
-      '11-14': 'Declare function boost() using def, output "Zoom!" inside, and invoke boost().',
-    },
-    starterCode: '# Write your own power-up function!\ndef boost():\n    print("")\n\n# Call boost() below\n',
-    solutionSnippet: 'def boost():\n    print("Zoom!")\n\nboost()',
-  },
-
-  // ===================== JAVASCRIPT =====================
-  {
-    id: 'js-1',
-    track: 'javascript',
-    order: 1,
-    title: 'Console Spark!',
-    difficulty: 'Easy',
-    xpReward: 60,
-    conceptTag: 'console.log()',
-    editorLanguage: 'javascript',
-    goal: 'Use console.log("Hi KidsModo") to wake up the stage!',
-    ageTips: {
-      '5-7': 'Type Hi KidsModo inside the quotes and press Run!',
-      '8-10': 'JavaScript uses console.log("...") to print messages right away.',
-      '11-14': 'Invoke console.log() with the string "Hi KidsModo" to log your greeting.',
-    },
-    starterCode: '// Say hi with JavaScript!\nconsole.log("");\n',
-    solutionSnippet: 'console.log("Hi KidsModo");',
-  },
-  {
-    id: 'js-2',
-    track: 'javascript',
-    order: 2,
-    title: 'Let Score Jump',
-    difficulty: 'Easy',
-    xpReward: 75,
-    conceptTag: 'let / const',
-    editorLanguage: 'javascript',
-    goal: 'Set let score = 10; and log it with console.log(score);',
-    ageTips: {
-      '5-7': 'Change 0 to 10 so your robot collects 10 coins!',
-      '8-10': 'In JS, let creates a box that holds a number. Set score to 10!',
-      '11-14': 'Initialize score with let score = 10; and pass the variable into console.log().',
-    },
-    starterCode: '// Give the player 10 points!\nlet score = 0;\nconsole.log(score);\n',
-    solutionSnippet: 'let score = 10;\nconsole.log(score);',
-  },
-  {
-    id: 'js-3',
-    track: 'javascript',
-    order: 3,
-    title: 'Treasure Array',
-    difficulty: 'Medium',
-    xpReward: 100,
-    conceptTag: 'arrays',
-    editorLanguage: 'javascript',
-    goal: 'Create a gems array with 3 items (like "ruby", "gold", "pink") and log it!',
-    ageTips: {
-      '5-7': 'Put 3 gem names inside [ ] separated by commas!',
-      '8-10': 'Arrays hold a list inside square brackets: ["ruby", "gold", "pink"].',
-      '11-14': 'Declare const gems = [...] with at least 3 string items and call console.log(gems).',
-    },
-    starterCode: '// Add 3 gems inside the brackets!\nconst gems = ["ruby"];\nconsole.log(gems);\n',
-    solutionSnippet: 'const gems = ["ruby", "gold", "pink"];\nconsole.log(gems);',
-  },
-  {
-    id: 'js-4',
-    track: 'javascript',
-    order: 4,
-    title: 'Level Up Function',
-    difficulty: 'Expert',
-    xpReward: 140,
-    conceptTag: 'function + if',
-    editorLanguage: 'javascript',
-    goal: 'Write function checkWin(pts) with if (pts >= 50) logging "You Win!" and call checkWin(80).',
-    ageTips: {
-      '5-7': 'Check if pts >= 50, then call checkWin(80) to celebrate!',
-      '8-10': 'Use if (pts >= 50) inside your function to cheer when score is big enough!',
-      '11-14': 'Implement conditional branching inside checkWin(pts) and invoke checkWin(80).',
-    },
-    starterCode: '// Complete the winning rule!\nfunction checkWin(pts) {\n  if (pts >= 50) {\n    console.log("");\n  }\n}\n\ncheckWin(80);\n',
-    solutionSnippet: 'function checkWin(pts) {\n  if (pts >= 50) {\n    console.log("You Win!");\n  }\n}\n\ncheckWin(80);',
-  },
-
-  // ===================== PYGAME =====================
-  {
-    id: 'pg-1',
-    track: 'pygame',
-    order: 1,
-    title: 'Paint the Arena',
-    difficulty: 'Easy',
-    xpReward: 70,
-    conceptTag: 'screen.fill()',
-    editorLanguage: 'python',
-    goal: 'Change screen.fill("black") to "pink" or "yellow" to paint your game world!',
-    ageTips: {
-      '5-7': 'Swap "black" for "pink" or "yellow" and watch the canvas glow!',
-      '8-10': 'screen.fill() picks the background color of your Pygame window every frame.',
-      '11-14': 'Pass "pink" or "yellow" (or a bright hex color) into screen.fill() to update the surface.',
-    },
-    starterCode: '# Paint your Pygame stage!\nimport pygame\nscreen.fill("black")\npygame.draw.circle(screen, "yellow", (150, 110), 28)\n',
-    solutionSnippet: 'import pygame\nscreen.fill("pink")\npygame.draw.circle(screen, "yellow", (150, 110), 28)',
-  },
-  {
-    id: 'pg-2',
-    track: 'pygame',
-    order: 2,
-    title: 'Grow the Hero Ball',
-    difficulty: 'Medium',
-    xpReward: 95,
-    conceptTag: 'draw.circle()',
-    editorLanguage: 'python',
-    goal: 'Draw a big circle with radius 45 or more in pygame.draw.circle!',
-    ageTips: {
-      '5-7': 'Change the last number 20 to 50 to make a giant bouncy hero!',
-      '8-10': 'The last number in pygame.draw.circle(screen, color, pos, radius) sets the size!',
-      '11-14': 'Increase the circle radius argument to >= 45 so the hero scales up on the canvas.',
-    },
-    starterCode: '# Make the hero circle bigger (45+)\nimport pygame\nscreen.fill("black")\npygame.draw.circle(screen, "pink", (160, 110), 20)\n',
-    solutionSnippet: 'import pygame\nscreen.fill("black")\npygame.draw.circle(screen, "pink", (160, 110), 50)',
-  },
-  {
-    id: 'pg-3',
-    track: 'pygame',
-    order: 3,
-    title: 'Bounce Speed Turbo',
-    difficulty: 'Pro',
-    xpReward: 120,
-    conceptTag: 'speed_x / motion',
-    editorLanguage: 'python',
-    goal: 'Set speed_x = 5 and speed_y = 4 so the hero bounces across the screen!',
-    ageTips: {
-      '5-7': 'Change the 0s to 5 and 4 to make the ball zoom and bounce!',
-      '8-10': 'Games move sprites by adding speed_x and speed_y every frame!',
-      '11-14': 'Assign nonzero velocity values (speed_x >= 4, speed_y >= 3) to start the bounce loop.',
-    },
-    starterCode: '# Give your hero bouncing speed!\nimport pygame\nscreen.fill("black")\nspeed_x = 0\nspeed_y = 0\npygame.draw.circle(screen, "yellow", (160, 110), 32)\n',
-    solutionSnippet: 'import pygame\nscreen.fill("black")\nspeed_x = 5\nspeed_y = 4\npygame.draw.circle(screen, "yellow", (160, 110), 32)',
-  },
-  {
-    id: 'pg-4',
-    track: 'pygame',
-    order: 4,
-    title: 'Arcade Scoreboard',
-    difficulty: 'Expert',
-    xpReward: 150,
-    conceptTag: 'game loop + score',
-    editorLanguage: 'python',
-    goal: 'Set score = 100, speed_x = 6, and draw a "star" or "square" hero with size >= 35!',
-    ageTips: {
-      '5-7': 'Set score = 100, speed_x = 6, and change shape = "star"!',
-      '8-10': 'Combine variables, speed, shape, and score to build a full arcade mini-screen!',
-      '11-14': 'Configure score >= 100, speed_x >= 4, and draw a square/star sprite with size >= 35.',
-    },
-    starterCode: '# Finish your mini Pygame arcade!\nimport pygame\nscreen.fill("black")\nscore = 0\nspeed_x = 2\nspeed_y = 3\nshape = "circle"\nsize = 24\npygame.draw.circle(screen, "pink", (160, 110), size)\n',
-    solutionSnippet: 'import pygame\nscreen.fill("black")\nscore = 100\nspeed_x = 6\nspeed_y = 4\nshape = "star"\nsize = 40\npygame.draw.circle(screen, "yellow", (160, 110), size)',
-  },
-
-  // ===================== TKINTER =====================
-  {
-    id: 'tk-1',
-    track: 'tkinter',
-    order: 1,
-    title: 'Name Your Window',
-    difficulty: 'Easy',
-    xpReward: 70,
-    conceptTag: 'root.title()',
-    editorLanguage: 'python',
-    goal: 'Set root.title("My Game App") to rename the live desktop window!',
-    ageTips: {
-      '5-7': 'Type a cool name inside root.title("...") and press Run!',
-      '8-10': 'root.title() sets the caption at the very top bar of your Tkinter window.',
-      '11-14': 'Update root.title() with a non-empty app title string (not "Untitled").',
-    },
-    starterCode: '# Give your app window a cool title!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("Untitled")\nroot.configure(bg="white")\n',
-    solutionSnippet: 'import tkinter as tk\nroot = tk.Tk()\nroot.title("My Game App")\nroot.configure(bg="yellow")',
-  },
-  {
-    id: 'tk-2',
-    track: 'tkinter',
-    order: 2,
-    title: 'Add a Big Label',
-    difficulty: 'Medium',
-    xpReward: 95,
-    conceptTag: 'tk.Label()',
-    editorLanguage: 'python',
-    goal: 'Create a tk.Label with text="Welcome!" and call .pack()!',
-    ageTips: {
-      '5-7': 'Put "Welcome!" inside text="..." and watch it appear inside your app!',
-      '8-10': 'tk.Label puts words inside a window, and .pack() snaps it onto the screen.',
-      '11-14': 'Instantiate tk.Label(root, text="Welcome!") and mount it with .pack().',
-    },
-    starterCode: '# Put a greeting inside the window!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("Kids App")\nroot.configure(bg="yellow")\nmsg = tk.Label(root, text="")\nmsg.pack()\n',
-    solutionSnippet: 'import tkinter as tk\nroot = tk.Tk()\nroot.title("Kids App")\nroot.configure(bg="yellow")\nmsg = tk.Label(root, text="Welcome!")\nmsg.pack()',
-  },
-  {
-    id: 'tk-3',
-    track: 'tkinter',
-    order: 3,
-    title: 'Clicky Play Button',
-    difficulty: 'Pro',
-    xpReward: 120,
-    conceptTag: 'tk.Button()',
-    editorLanguage: 'python',
-    goal: 'Add a tk.Button with text="Play Now" and bg="pink", then .pack() it!',
-    ageTips: {
-      '5-7': 'Add a pink button named "Play Now" and click it in the preview!',
-      '8-10': 'tk.Button makes a real clickable button! Style it with bg="pink".',
-      '11-14': 'Create tk.Button(root, text="Play Now", bg="pink") and call .pack() to render it.',
-    },
-    starterCode: '# Add a real clickable button!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("Button Studio")\nroot.configure(bg="white")\ntk.Label(root, text="Ready to play?").pack()\nbtn = tk.Button(root, text="", bg="white")\nbtn.pack()\n',
-    solutionSnippet: 'import tkinter as tk\nroot = tk.Tk()\nroot.title("Button Studio")\nroot.configure(bg="white")\ntk.Label(root, text="Ready to play?").pack()\nbtn = tk.Button(root, text="Play Now", bg="pink")\nbtn.pack()',
-  },
-  {
-    id: 'tk-4',
-    track: 'tkinter',
-    order: 4,
-    title: 'Super Form App',
-    difficulty: 'Expert',
-    xpReward: 150,
-    conceptTag: 'Label + Entry + Button',
-    editorLanguage: 'python',
-    goal: 'Build a complete app with a Label, an Entry box, and a Button all packed!',
-    ageTips: {
-      '5-7': 'Add tk.Entry(root).pack() so players can type their name!',
-      '8-10': 'Real apps combine a Label title, an Entry text box, and a Start Button!',
-      '11-14': 'Compose and pack three widgets: tk.Label, tk.Entry, and tk.Button inside root.',
-    },
-    starterCode: '# Build a complete login mini-app!\nimport tkinter as tk\nroot = tk.Tk()\nroot.title("Hero Sign-In")\nroot.configure(bg="yellow")\ntk.Label(root, text="Enter Hero Name:").pack()\n# Add tk.Entry(root).pack() below!\n\ntk.Button(root, text="Go!", bg="pink").pack()\n',
-    solutionSnippet: 'import tkinter as tk\nroot = tk.Tk()\nroot.title("Hero Sign-In")\nroot.configure(bg="yellow")\ntk.Label(root, text="Enter Hero Name:").pack()\ntk.Entry(root).pack()\ntk.Button(root, text="Go!", bg="pink").pack()',
-  },
+  ...buildPythonTrack(),
+  ...buildJavaScriptTrack(),
+  ...buildPygameTrack(),
+  ...buildTkinterTrack(),
 ];
+
+export const TOTAL_PUZZLES = PUZZLES.length; // 500!
 
 export const BADGES: BadgeDef[] = [
   { id: 'first_spark', title: 'First Spark', description: 'Solve your very first coding puzzle!', icon: 'Sparkles', accent: 'yellow' },
-  { id: 'python_pal', title: 'Python Pal', description: 'Complete 2 Python puzzles.', icon: 'Terminal', accent: 'yellow' },
-  { id: 'python_master', title: 'Python Pro', description: 'Finish all 4 Python puzzles!', icon: 'Crown', accent: 'yellow' },
-  { id: 'js_jumper', title: 'JS Jumper', description: 'Complete 2 JavaScript puzzles.', icon: 'Zap', accent: 'pink' },
-  { id: 'js_master', title: 'JS Wizard', description: 'Finish all 4 JavaScript puzzles!', icon: 'Flame', accent: 'pink' },
-  { id: 'pygame_maker', title: 'Pygame Maker', description: 'Complete 2 Pygame puzzles.', icon: 'Gamepad2', accent: 'yellow' },
-  { id: 'pygame_master', title: 'Arcade Boss', description: 'Finish all 4 Pygame puzzles!', icon: 'Trophy', accent: 'yellow' },
-  { id: 'tkinter_builder', title: 'Tkinter Builder', description: 'Complete 2 Tkinter puzzles.', icon: 'Layout', accent: 'pink' },
-  { id: 'tkinter_master', title: 'Window Architect', description: 'Finish all 4 Tkinter puzzles!', icon: 'Layers', accent: 'pink' },
-  { id: 'polyglot_kid', title: 'Polyglot Kid', description: 'Solve at least 1 puzzle in all 4 tracks!', icon: 'Globe', accent: 'white' },
-  { id: 'hint_free_pro', title: 'Hint-Free Hero', description: 'Solve 3 puzzles without opening a hint.', icon: 'Star', accent: 'yellow' },
-  { id: 'coding_expert', title: 'Coding Expert', description: 'Solve all 16 puzzles across KidsModo!', icon: 'Award', accent: 'pink' },
+  { id: 'ten_club', title: 'Ten Star Club', description: 'Complete 10 coding minigames.', icon: 'Star', accent: 'pink' },
+  { id: 'fifty_hero', title: 'Half-Century Hero', description: 'Complete 50 coding minigames!', icon: 'Zap', accent: 'yellow' },
+  { id: 'hundred_legend', title: '100 Quest Legend', description: 'Solve 100 minigames across KidsModo!', icon: 'Flame', accent: 'pink' },
+  { id: 'python_pal', title: 'Python Pal', description: 'Complete 5 Python quests.', icon: 'Terminal', accent: 'yellow' },
+  { id: 'python_king', title: 'Python King', description: 'Finish all 125 Python quests!', icon: 'Crown', accent: 'yellow' },
+  { id: 'js_jumper', title: 'JS Jumper', description: 'Complete 5 JavaScript quests.', icon: 'Zap', accent: 'pink' },
+  { id: 'js_king', title: 'JS King', description: 'Finish all 125 JavaScript quests!', icon: 'Crown', accent: 'pink' },
+  { id: 'pygame_maker', title: 'Pygame Maker', description: 'Complete 5 Pygame quests.', icon: 'Gamepad2', accent: 'yellow' },
+  { id: 'pygame_king', title: 'Arcade King', description: 'Finish all 125 Pygame quests!', icon: 'Trophy', accent: 'yellow' },
+  { id: 'tkinter_builder', title: 'Tkinter Builder', description: 'Complete 5 Tkinter quests.', icon: 'Layout', accent: 'pink' },
+  { id: 'tkinter_king', title: 'GUI King', description: 'Finish all 125 Tkinter quests!', icon: 'Layers', accent: 'pink' },
+  { id: 'polyglot_kid', title: 'Polyglot Kid', description: 'Solve at least 1 quest in all 4 tracks!', icon: 'Globe', accent: 'white' },
+  { id: 'practice_pro', title: 'Dojo Starter', description: 'Finish 3 Practice Dojo drills!', icon: 'Target', accent: 'yellow' },
+  { id: 'honest_scholar', title: 'Honest Coder', description: 'Pass a vExam with zero violations!', icon: 'ShieldCheck', accent: 'white' },
+  { id: 'king_coding_expert', title: 'King Coding Expert', description: 'Conquer all 500 KidsModo minigames!', icon: 'Award', accent: 'yellow' },
 ];
 
 export function getPuzzlesByTrack(track: TrackId): PuzzleDef[] {
   return PUZZLES.filter((p) => p.track === track).sort((a, b) => a.order - b.order);
+}
+
+export function getPuzzlesByTrackAndUnit(track: TrackId, unit: number): PuzzleDef[] {
+  return PUZZLES.filter((p) => p.track === track && p.unit === unit).sort((a, b) => a.order - b.order);
 }
 
 export function getPuzzleById(id: string): PuzzleDef | undefined {

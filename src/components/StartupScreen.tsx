@@ -38,7 +38,13 @@ export function StartupScreen({
   const [age, setAge] = useState(8);
   const [avatarStyle, setAvatarStyle] = useState<DiceBearStyleId>('bottts');
   const [avatarSeed, setAvatarSeed] = useState('MayaStar');
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => {
+    try {
+      return window.localStorage.getItem('km_last_username') || '';
+    } catch {
+      return '';
+    }
+  });
   const [password, setPassword] = useState('');
   const [parentPin, setParentPin] = useState('');
   const [error, setError] = useState<string | null>(null);

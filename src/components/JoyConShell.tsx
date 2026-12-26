@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Globe, Home, ShieldCheck, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Globe, GraduationCap, Home, ShieldCheck, Target, Trophy, Volume2, VolumeX } from 'lucide-react';
 import type { AppScreen, UserProfile } from '../types';
 import { getLevelInfo } from '../game/progression';
 import type { TranslationDict } from '../i18n/translations';
@@ -68,7 +68,7 @@ export function JoyConShell({
                   {t.level} {levelInfo.level} · {user.age} {t.yearsOld}
                 </div>
               </div>
-              <div className="w-20 hidden md:block ml-1">
+              <div className="w-20 hidden xl:block ml-1">
                 <div className="h-2.5 w-full rounded-full bg-[#0F0F14] overflow-hidden border border-white/10">
                   <div
                     className="h-full bg-[#FF5DB1] transition-all duration-300"
@@ -78,6 +78,10 @@ export function JoyConShell({
                 <div className="text-[10px] text-white/70 font-fredoka-body tabular-nums text-right mt-0.5">
                   {levelInfo.currentXp} XP
                 </div>
+              </div>
+              <div className="hidden md:flex items-center gap-1 pl-2 border-l border-white/15 text-xs text-[#FFE135] font-bold tabular-nums shrink-0" title="Daily Streak">
+                <Flame className="w-4 h-4 fill-[#FF5DB1] text-[#FF5DB1]" />
+                <span>{user.streakDays || 0}</span>
               </div>
             </div>
           </div>
@@ -94,7 +98,33 @@ export function JoyConShell({
               }`}
             >
               <Home className="w-4 h-4" />
-              <span className="hidden md:inline">{t.home}</span>
+              <span className="hidden lg:inline">{t.home}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label="Practice Dojo"
+              onClick={() => clickGo('practice')}
+              onMouseEnter={() => soundEngine.playHover()}
+              className={`btn-3d rounded-xl px-3 py-2 text-xs sm:text-sm whitespace-nowrap shrink-0 ${
+                screen === 'practice' ? 'btn-3d-yellow' : 'btn-3d-dark'
+              }`}
+            >
+              <Target className={`w-4 h-4 ${screen === 'practice' ? '' : 'text-[#FFE135]'}`} />
+              <span className="hidden lg:inline">Practice</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label="vExam"
+              onClick={() => clickGo('exam')}
+              onMouseEnter={() => soundEngine.playHover()}
+              className={`btn-3d rounded-xl px-3 py-2 text-xs sm:text-sm whitespace-nowrap shrink-0 ${
+                screen === 'exam' ? 'btn-3d-pink' : 'btn-3d-dark'
+              }`}
+            >
+              <GraduationCap className={`w-4 h-4 ${screen === 'exam' ? '' : 'text-[#FF5DB1]'}`} />
+              <span className="hidden lg:inline">vExam</span>
             </button>
 
             <button

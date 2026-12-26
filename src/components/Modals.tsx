@@ -1,7 +1,7 @@
 import { Drum, Globe, Guitar, Music, Volume2, X } from 'lucide-react';
-import type { AudioMixerState, LanguageCode } from '../types';
+import type { AudioMixerState, LanguageCode, MusicPatternId } from '../types';
 import { LANGUAGES, type TranslationDict } from '../i18n/translations';
-import { soundEngine } from '../audio/soundEngine';
+import { MUSIC_PATTERNS, soundEngine } from '../audio/soundEngine';
 
 interface LanguageModalProps {
   current: LanguageCode;
@@ -183,6 +183,31 @@ export function SoundMixerModal({ mixer, t, onChange, onClose }: SoundMixerModal
                 <Guitar className="w-5 h-5" />
                 <span>{t.guitar}</span>
               </button>
+            </div>
+          </div>
+
+          {/* OST Music Pattern Selector */}
+          <div className="bg-[#0F0F14] rounded-2xl p-4 space-y-2.5 border-2 border-white/10">
+            <div className="text-xs text-white/65 font-fredoka-body">Music Pattern</div>
+            <div className="grid grid-cols-3 gap-2">
+              {(Object.keys(MUSIC_PATTERNS) as MusicPatternId[]).map((pid) => {
+                const active = mixer.pattern === pid;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playButton();
+                      onChange({ pattern: pid });
+                    }}
+                    className={`btn-3d rounded-xl py-2.5 px-2 text-xs leading-tight ${
+                      active ? 'btn-3d-yellow' : 'btn-3d-dark'
+                    }`}
+                  >
+                    <span>{MUSIC_PATTERNS[pid].label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

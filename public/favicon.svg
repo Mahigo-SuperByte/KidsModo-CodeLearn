@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Rounded squircle app icon background -->
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="#FFE135" stroke="#0F0F14" stroke-width="8"/>
+  <!-- Cute rounded bottom depth shadow strip -->
+  <path d="M10 92 Q10 118 36 118 L92 118 Q118 118 118 92 L118 100 Q118 122 92 122 L36 122 Q10 122 10 100 Z" fill="#C9A400" opacity="0.55"/>
+  <!-- Playful ear tufts -->
+  <path d="M26 42 L34 18 L52 34 Z" fill="#FF5DB1" stroke="#0F0F14" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M102 42 L94 18 L76 34 Z" fill="#FF5DB1" stroke="#0F0F14" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Chubby owl-mascot head -->
+  <rect x="22" y="30" width="84" height="72" rx="36" fill="#FF5DB1" stroke="#0F0F14" stroke-width="6"/>
+  <!-- White eye rings -->
+  <circle cx="48" cy="60" r="18" fill="#FFFFFF" stroke="#0F0F14" stroke-width="5"/>
+  <circle cx="80" cy="60" r="18" fill="#FFFFFF" stroke="#0F0F14" stroke-width="5"/>
+  <!-- Expressive pupils -->
+  <circle cx="51" cy="60" r="8.5" fill="#0F0F14"/>
+  <circle cx="77" cy="60" r="8.5" fill="#0F0F14"/>
+  <!-- Eye sparkles -->
+  <circle cx="54" cy="56" r="3" fill="#FFFFFF"/>
+  <circle cx="80" cy="56" r="3" fill="#FFFFFF"/>
+  <!-- Cute yellow beak -->
+  <polygon points="64,69 54,82 74,82" fill="#FFE135" stroke="#0F0F14" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Tiny crown spark dot -->
+  <circle cx="64" cy="24" r="5" fill="#FFFFFF" stroke="#0F0F14" stroke-width="4"/>
+</svg>

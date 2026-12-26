@@ -83,6 +83,10 @@ export async function saveProgressToServer(user: UserProfile): Promise<UserProfi
       completedPuzzles: user.completedPuzzles,
       attemptsByPuzzle: user.attemptsByPuzzle,
       unlockedBadges: user.unlockedBadges,
+      streakDays: user.streakDays ?? 0,
+      lastActiveDate: user.lastActiveDate ?? '',
+      practiceSolved: user.practiceSolved ?? 0,
+      examResults: user.examResults ?? [],
     }),
   });
   return data.user;

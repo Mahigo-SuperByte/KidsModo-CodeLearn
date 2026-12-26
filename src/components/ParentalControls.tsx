@@ -135,6 +135,9 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
         age: user.age,
         level: levelInfo.level,
         xp: user.xp,
+        streakDays: user.streakDays || 0,
+        practiceSolved: user.practiceSolved || 0,
+        examResults: user.examResults || [],
         totalPlaySeconds: user.totalPlaySeconds,
         dailyLimitMinutes: user.dailyLimitMinutes,
         unlockedBadges: user.unlockedBadges,
@@ -273,9 +276,9 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
           <div className="text-xs text-white/75 tabular-nums">Limit: {dailyLimit}m/day</div>
         </div>
         <div className="bg-[#181822] border-4 border-[#0F0F14] rounded-3xl p-4">
-          <div className="text-xs text-white/65 font-fredoka-body">Total Runs</div>
-          <div className="text-3xl text-[#FFE135] tabular-nums mt-1">{totalAttempts}</div>
-          <div className="text-xs text-white/75 tabular-nums">Hands-on coding</div>
+          <div className="text-xs text-white/65 font-fredoka-body">Streak &amp; Practice</div>
+          <div className="text-3xl text-[#FFE135] tabular-nums mt-1">{user.streakDays || 0}d</div>
+          <div className="text-xs text-white/75 tabular-nums">{user.practiceSolved || 0} drills · {totalAttempts} runs</div>
         </div>
       </div>
 
@@ -374,6 +377,52 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
             {busy ? 'Saving...' : 'Save Parent Settings'}
           </button>
         </div>
+      </div>
+
+      {/* vExam History */}
+      <div className="bg-[#181822] border-4 border-[#0F0F14] rounded-[28px] p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl text-white">vExam Integrity History</h2>
+          <span className="text-xs text-[#FFE135] font-fredoka-body tabular-nums">
+            {(user.examResults || []).length} taken
+          </span>
+        </div>
+        {(user.examResults || []).length === 0 ? (
+          <p className="text-sm text-white/65 font-fredoka-body">
+            No vExams completed yet. Results and integrity alerts appear here once your child takes an exam.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="text-white/60 border-b border-white/10">
+                  <th className="py-2 pr-3">Date</th>
+                  <th className="py-2 pr-3">Score</th>
+                  <th className="py-2 pr-3">Result</th>
+                  <th className="py-2 pr-3">Time</th>
+                  <th className="py-2">Alerts</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(user.examResults || []).map((ex) => (
+                  <tr key={ex.id} className="border-b border-white/5 text-white/90 font-fredoka-body">
+                    <td className="py-2.5 pr-3 whitespace-nowrap">{ex.completedAt.slice(0, 10)}</td>
+                    <td className="py-2.5 pr-3 tabular-nums font-bold">{ex.score}/{ex.total}</td>
+                    <td className="py-2.5 pr-3">
+                      <span className={`px-2 py-0.5 rounded-lg text-[11px] font-bold ${ex.passed ? 'bg-[#FFE135] text-[#0F0F14]' : 'bg-[#FF5DB1] text-white'}`}>
+                        {ex.passed ? 'Passed' : 'Retry'}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 tabular-nums">{ex.secondsUsed}s</td>
+                    <td className={`py-2.5 tabular-nums ${ex.violations > 0 ? 'text-[#FF5DB1] font-bold' : 'text-[#FFE135]'}`}>
+                      {ex.violations}/3
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

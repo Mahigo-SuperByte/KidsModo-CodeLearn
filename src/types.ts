@@ -2,11 +2,21 @@ export type TrackId = 'python' | 'javascript' | 'pygame' | 'tkinter';
 
 export type LanguageCode = 'en' | 'bn' | 'hi' | 'es' | 'ja' | 'ko' | 'fr' | 'it';
 
-export type AppScreen = 'startup' | 'hub' | 'track' | 'editor' | 'badges' | 'parental';
+export type AppScreen =
+  | 'startup'
+  | 'hub'
+  | 'track'
+  | 'editor'
+  | 'practice'
+  | 'exam'
+  | 'badges'
+  | 'parental';
 
-export type Difficulty = 'Easy' | 'Medium' | 'Pro' | 'Expert';
+export type Difficulty = 'Easy' | 'Medium' | 'Pro' | 'Expert' | 'King';
 
 export type AgeBand = '5-7' | '8-10' | '11-14';
+
+export type MusicPatternId = 'sunny' | 'arcade' | 'chill';
 
 export interface CompletedPuzzleRecord {
   puzzleId: string;
@@ -15,6 +25,17 @@ export interface CompletedPuzzleRecord {
   attempts: number;
   usedHint: boolean;
   stars: number;
+}
+
+export interface ExamResultRecord {
+  id: string;
+  completedAt: string;
+  score: number;
+  total: number;
+  passed: boolean;
+  secondsUsed: number;
+  violations: number;
+  tracks: TrackId[];
 }
 
 export interface UserProfile {
@@ -34,6 +55,10 @@ export interface UserProfile {
   attemptsByPuzzle: Record<string, number>;
   unlockedBadges: string[];
   totalPlaySeconds: number;
+  streakDays?: number;
+  lastActiveDate?: string;
+  practiceSolved?: number;
+  examResults?: ExamResultRecord[];
   isDemo?: boolean;
 }
 
@@ -83,6 +108,8 @@ export interface PuzzleDef {
   id: string;
   track: TrackId;
   order: number;
+  unit?: number;
+  unitTitle?: string;
   title: string;
   difficulty: Difficulty;
   xpReward: number;
@@ -92,6 +119,32 @@ export interface PuzzleDef {
   solutionSnippet: string;
   editorLanguage: 'python' | 'javascript';
   conceptTag: string;
+  expectedCheck?: {
+    kind:
+      | 'py_print_contains'
+      | 'py_var_num'
+      | 'py_loop_range'
+      | 'py_def_print'
+      | 'py_list_len'
+      | 'py_if_threshold'
+      | 'js_log_contains'
+      | 'js_var_num'
+      | 'js_array_len'
+      | 'js_loop_count'
+      | 'js_fn_if'
+      | 'pg_color'
+      | 'pg_size_min'
+      | 'pg_speed_min'
+      | 'pg_score_shape'
+      | 'tk_title'
+      | 'tk_label_text'
+      | 'tk_button_color'
+      | 'tk_full_form';
+    token?: string;
+    num?: number;
+    minNum?: number;
+    shape?: 'circle' | 'square' | 'star';
+  };
 }
 
 export interface BadgeDef {
@@ -108,5 +161,6 @@ export interface AudioMixerState {
   drums: boolean;
   bass: boolean;
   guitar: boolean;
+  pattern: MusicPatternId;
   volume: number;
 }

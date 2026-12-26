@@ -1,6 +1,6 @@
-import { Code2, Gamepad2, Layout, Play, Star, Terminal, Trophy, Zap } from 'lucide-react';
+import { Code2, Flame, Gamepad2, Layout, Play, ShieldCheck, Star, Target, Terminal, Trophy, Zap } from 'lucide-react';
 import type { TrackId, UserProfile } from '../types';
-import { PUZZLES, TRACKS } from '../game/puzzles';
+import { BADGES, PUZZLES, TRACKS } from '../game/puzzles';
 import { countCompletedInTrack, getLevelInfo } from '../game/progression';
 import type { TranslationDict } from '../i18n/translations';
 import { soundEngine } from '../audio/soundEngine';
@@ -10,6 +10,8 @@ interface ConsoleHubProps {
   t: TranslationDict;
   onSelectTrack: (track: TrackId) => void;
   onOpenBadges: () => void;
+  onOpenPractice: () => void;
+  onOpenExam: () => void;
 }
 
 function TrackIcon({ id, className }: { id: TrackId; className?: string }) {
@@ -21,15 +23,24 @@ function TrackIcon({ id, className }: { id: TrackId; className?: string }) {
   }
 }
 
-export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubProps) {
+export function ConsoleHub({
+  user,
+  t,
+  onSelectTrack,
+  onOpenBadges,
+  onOpenPractice,
+  onOpenExam,
+}: ConsoleHubProps) {
   const levelInfo = getLevelInfo(user.xp);
   const totalSolved = Object.keys(user.completedPuzzles).length;
   const totalStars = Object.values(user.completedPuzzles).reduce((acc, p) => acc + p.stars, 0);
+  const streak = user.streakDays || 0;
+  const passedExams = (user.examResults || []).filter((e) => e.passed).length;
 
   return (
     <div className="space-y-6 animate-km-slide">
-      {/* Switch Welcome Banner + Account Level Summary */}
-      <section className="bg-[#181822] border-4 border-[#0F0F14] rounded-[28px] p-5 sm:p-6 shadow-[0_8px_0_#09090D] flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+      {/* Welcome Banner + Account Level Summary */}
+      <section className="bg-[#181822] border-4 border-[#0F0F14] rounded-[28px] p-5 sm:p-6 shadow-[0_8px_0_#09090D] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
         <div>
           <h1 className="text-2xl sm:text-4xl text-white">
             Hi <span className="text-[#FFE135]">{user.childName}</span>! {t.chooseWorld}
@@ -39,8 +50,8 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
           </p>
         </div>
 
-        {/* Account Level Compact Card */}
-        <div className="w-full md:w-auto flex items-center justify-between gap-3 bg-[#0F0F14] border-3 border-white/15 rounded-2xl px-3.5 py-3 shrink-0">
+        {/* Account Level + Streak Compact Card */}
+        <div className="w-full lg:w-auto flex flex-wrap items-center justify-between gap-3 bg-[#0F0F14] border-3 border-white/15 rounded-2xl px-3.5 py-3 shrink-0">
           <div className="w-12 h-12 rounded-2xl bg-[#FFE135] text-[#0F0F14] border-3 border-[#0F0F14] flex flex-col items-center justify-center leading-none shadow-[0_3px_0_#C29F00] shrink-0">
             <span className="text-[10px] font-fredoka-body">LVL</span>
             <span className="text-xl tabular-nums">{levelInfo.level}</span>
@@ -57,6 +68,15 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
               />
             </div>
           </div>
+
+          <div
+            className="inline-flex items-center gap-1 bg-[#181822] border-2 border-[#FFE135]/40 rounded-xl px-2.5 py-2 text-xs text-[#FFE135] font-bold tabular-nums shrink-0"
+            title="Daily Streak"
+          >
+            <Flame className="w-4 h-4 fill-[#FF5DB1] text-[#FF5DB1]" />
+            <span>{streak}</span>
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -67,12 +87,12 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
             aria-label={t.badges}
           >
             <Trophy className="w-4 h-4" />
-            <span className="tabular-nums">{user.unlockedBadges.length}/12</span>
+            <span className="tabular-nums">{user.unlockedBadges.length}/{BADGES.length}</span>
           </button>
         </div>
       </section>
 
-      {/* Nintendo Switch Game Cartridge Row */}
+      {/* 4 Coding Game Tracks */}
       <section aria-label="Coding Game Tracks">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {TRACKS.map((track, idx) => {
@@ -97,7 +117,7 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
                   onSelectTrack(track.id);
                 }}
                 onMouseEnter={() => soundEngine.playHover()}
-                className={`switch-tile text-left rounded-[28px] border-4 border-[#0F0F14] p-5 flex flex-col justify-between min-h-[268px] cursor-pointer switch-focus animate-km-pop ${cardBg} ${shadowClass}`}
+                className={`switch-tile text-left rounded-[28px] border-4 border-[#0F0F14] p-5 flex flex-col justify-between min-h-[260px] cursor-pointer switch-focus animate-km-pop ${cardBg} ${shadowClass}`}
                 style={{ animationDelay: `${idx * 65}ms` }}
               >
                 <div>
@@ -135,6 +155,59 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
         </div>
       </section>
 
+      {/* Practice Dojo & vExam Action Cards */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-label="Practice and Exam Modes">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playButton();
+            onOpenPractice();
+          }}
+          onMouseEnter={() => soundEngine.playHover()}
+          className="switch-tile text-left bg-white text-[#0F0F14] border-4 border-[#0F0F14] rounded-[28px] p-5 flex items-center justify-between gap-4 shadow-[0_8px_0_#BFC0CC] cursor-pointer switch-focus"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-2xl bg-[#FFE135] border-3 border-[#0F0F14] flex items-center justify-center shrink-0">
+              <Target className="w-7 h-7 text-[#0F0F14]" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl leading-tight">Practice Dojo</h2>
+              <p className="text-xs sm:text-sm font-fredoka-body text-[#0F0F14]/75 mt-0.5">
+                Quick drills &amp; freeform sandbox · {user.practiceSolved || 0} solved
+              </p>
+            </div>
+          </div>
+          <span className="btn-3d btn-3d-yellow rounded-xl px-3.5 py-2 text-xs shrink-0">
+            Practice
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playButton();
+            onOpenExam();
+          }}
+          onMouseEnter={() => soundEngine.playHover()}
+          className="switch-tile text-left bg-[#181822] text-white border-4 border-[#FF5DB1] rounded-[28px] p-5 flex items-center justify-between gap-4 shadow-[0_8px_0_#09090D] cursor-pointer switch-focus"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-2xl bg-[#FF5DB1] border-3 border-[#0F0F14] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-7 h-7 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl sm:text-2xl leading-tight">vExam Mode</h2>
+              <p className="text-xs sm:text-sm font-fredoka-body text-white/75 mt-0.5">
+                No-cheat coding test · {passedExams} passed
+              </p>
+            </div>
+          </div>
+          <span className="btn-3d btn-3d-pink rounded-xl px-3.5 py-2 text-xs shrink-0">
+            Take Exam
+          </span>
+        </button>
+      </section>
+
       {/* Quick Coding Path Strip */}
       <section className="bg-[#181822] border-4 border-[#0F0F14] rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -142,9 +215,9 @@ export function ConsoleHub({ user, t, onSelectTrack, onOpenBadges }: ConsoleHubP
             <Code2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm sm:text-base text-white">Easy Start to Coding Expert</div>
+            <div className="text-sm sm:text-base text-white">500 Quests to King Coding Expert</div>
             <div className="text-xs text-white/70 font-fredoka-body">
-              Python · JavaScript · Pygame · Tkinter with live Monaco Editor previews
+              Python · JavaScript · Pygame · Tkinter — 5 Duolingo-style units per track
             </div>
           </div>
         </div>

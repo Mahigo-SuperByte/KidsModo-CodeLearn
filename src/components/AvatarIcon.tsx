@@ -15,8 +15,10 @@ import {
   Globe,
   Layers,
   Layout,
+  ShieldCheck,
   Sparkles,
   Star,
+  Target,
   Terminal,
   Trophy,
   Zap,
@@ -146,6 +148,8 @@ export function BadgeLucideIcon({ name, className }: { name: string; className?:
     case 'Globe': return <Globe className={className} />;
     case 'Star': return <Star className={className} />;
     case 'Award': return <Award className={className} />;
+    case 'Target': return <Target className={className} />;
+    case 'ShieldCheck': return <ShieldCheck className={className} />;
     default: return <Star className={className} />;
   }
 }

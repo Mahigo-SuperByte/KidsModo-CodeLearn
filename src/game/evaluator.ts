@@ -1,4 +1,5 @@
 import type { EvaluationResult, PygameState, TkinterState, TkinterWidget } from '../types';
+import { getPuzzleById } from './puzzles';
 
 function unquote(val: string): string {
   const trimmed = val.trim();
@@ -63,8 +64,6 @@ function collectPrintArgs(code: string, fnRegex: RegExp, vars: Record<string, st
       outputs.push(unquote(vars[arg]));
     } else if (/^["'`].*["'`]$/.test(arg)) {
       outputs.push(unquote(arg));
-    } else if (/^\[.*\]$/.test(arg)) {
-      outputs.push(arg);
     } else {
       outputs.push(arg);
     }
@@ -87,10 +86,7 @@ function parsePygameState(code: string, vars: Record<string, string>): PygameSta
   };
 
   const fillMatch = code.match(/screen\.fill\(\s*([^)]+?)\s*\)/);
-  if (fillMatch) {
-    state.bgColor = normalizeColor(fillMatch[1], '#111118');
-  }
-
+  if (fillMatch) state.bgColor = normalizeColor(fillMatch[1], '#111118');
   if (vars.speed_x !== undefined) state.speedX = Number(unquote(vars.speed_x)) || 0;
   if (vars.speed_y !== undefined) state.speedY = Number(unquote(vars.speed_y)) || 0;
   if (vars.score !== undefined) state.score = Number(unquote(vars.score)) || 0;
@@ -113,324 +109,350 @@ function parsePygameState(code: string, vars: Record<string, string>): PygameSta
       state.spriteSize = Math.min(72, Math.max(12, resolvedR));
     }
   }
-
-  if (/pygame\.draw\.rect\b/.test(code)) {
-    state.shape = 'square';
-  }
-
+  if (/pygame\.draw\.rect\b/.test(code)) state.shape = 'square';
   state.bouncing = Math.abs(state.speedX) > 0 || Math.abs(state.speedY) > 0;
   return state;
 }
 
 function parseTkinterState(code: string): TkinterState {
-  const state: TkinterState = {
-    title: 'Untitled',
-    bgColor: '#FFFFFF',
-    width: 300,
-    height: 200,
-    widgets: [],
-  };
-
+  const state: TkinterState = { title: 'Untitled', bgColor: '#FFFFFF', width: 300, height: 200, widgets: [] };
   const titleMatch = code.match(/root\.title\(\s*([^)]+?)\s*\)/);
-  if (titleMatch) {
-    state.title = unquote(titleMatch[1]) || 'Untitled';
-  }
-
+  if (titleMatch) state.title = unquote(titleMatch[1]) || 'Untitled';
   const bgMatch = code.match(/root\.(?:configure|config)\([^)]*bg\s*=\s*["']([^"']+)["']/);
-  if (bgMatch) {
-    state.bgColor = normalizeColor(bgMatch[1], '#FFFFFF');
-  }
+  if (bgMatch) state.bgColor = normalizeColor(bgMatch[1], '#FFFFFF');
 
-  const lines = code.split(/\r?\n/);
-  for (const rawLine of lines) {
+  for (const rawLine of code.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
-
     if (line.includes('tk.Label(')) {
       const textM = line.match(/text\s*=\s*["']([^"']*)["']/);
       const bgM = line.match(/bg\s*=\s*["']([^"']+)["']/);
       const fgM = line.match(/fg\s*=\s*["']([^"']+)["']/);
       const text = textM ? textM[1] : '';
       if (text.length > 0 || line.includes('.pack()')) {
-        const widget: TkinterWidget = {
-          type: 'Label',
-          text: text || '(empty label)',
-          bg: bgM ? normalizeColor(bgM[1], 'transparent') : undefined,
-          fg: fgM ? normalizeColor(fgM[1], '#0F0F14') : '#0F0F14',
-        };
-        state.widgets.push(widget);
+        const w: TkinterWidget = { type: 'Label', text: text || '(empty label)', bg: bgM ? normalizeColor(bgM[1], 'transparent') : undefined, fg: fgM ? normalizeColor(fgM[1], '#0F0F14') : '#0F0F14' };
+        state.widgets.push(w);
       }
     } else if (line.includes('tk.Button(')) {
       const textM = line.match(/text\s*=\s*["']([^"']*)["']/);
       const bgM = line.match(/bg\s*=\s*["']([^"']+)["']/);
       const fgM = line.match(/fg\s*=\s*["']([^"']+)["']/);
-      const widget: TkinterWidget = {
-        type: 'Button',
-        text: textM ? textM[1] : '',
-        bg: bgM ? normalizeColor(bgM[1], '#FFE135') : '#FFE135',
-        fg: fgM ? normalizeColor(fgM[1], '#0F0F14') : '#0F0F14',
-      };
-      state.widgets.push(widget);
+      state.widgets.push({ type: 'Button', text: textM ? textM[1] : '', bg: bgM ? normalizeColor(bgM[1], '#FFE135') : '#FFE135', fg: fgM ? normalizeColor(fgM[1], '#0F0F14') : '#0F0F14' });
     } else if (line.includes('tk.Entry(')) {
-      state.widgets.push({
-        type: 'Entry',
-        text: 'Type here...',
-      });
+      state.widgets.push({ type: 'Entry', text: 'Type here...' });
     }
   }
-
   return state;
+}
+
+export function previewSandboxCode(track: 'python' | 'javascript' | 'pygame' | 'tkinter', rawCode: string): EvaluationResult {
+  const code = (rawCode || '').trim();
+  const vars = extractVariables(code);
+  if (track === 'pygame') {
+    const pygameState = parsePygameState(code, vars);
+    return { passed: true, logs: [`bg=${pygameState.bgColor}`, `shape=${pygameState.shape}`, `score=${pygameState.score}`], pygameState };
+  }
+  if (track === 'tkinter') {
+    const tkinterState = parseTkinterState(code);
+    return { passed: true, logs: [`title="${tkinterState.title}"`, `widgets=${tkinterState.widgets.length}`], tkinterState };
+  }
+  const logs = track === 'python'
+    ? collectPrintArgs(code, /print\(\s*([^)]*?)\s*\)/, vars)
+    : collectPrintArgs(code, /console\.log\(\s*([^)]*?)\s*\)/, vars);
+  return {
+    passed: logs.length > 0,
+    logs: logs.length ? logs : ['(Run a print/console.log line to see output!)'],
+    robotSteps: Math.min(6, logs.length + 1),
+    robotMessage: logs[logs.length - 1] || 'Type anything and run!',
+    robotColor: '#FFE135',
+  };
 }
 
 export function evaluatePuzzleCode(puzzleId: string, rawCode: string): EvaluationResult {
   const code = (rawCode || '').trim();
   if (!code) {
-    return {
-      passed: false,
-      logs: [],
-      errorMessage: 'Your editor is empty! Type a line of code first.',
-    };
+    return { passed: false, logs: [], errorMessage: 'Your editor is empty! Type a line of code first.' };
   }
 
+  const puzzle = getPuzzleById(puzzleId);
+  const check = puzzle?.expectedCheck;
   const vars = extractVariables(code);
   const pyLogs = collectPrintArgs(code, /print\(\s*([^)]*?)\s*\)/, vars);
   const jsLogs = collectPrintArgs(code, /console\.log\(\s*([^)]*?)\s*\)/, vars);
 
-  switch (puzzleId) {
-    // ============ PYTHON ============
-    case 'py-1': {
-      const saidHello = pyLogs.some((l) => l.toLowerCase().includes('hello'));
+  if (!check) {
+    return { passed: false, logs: ['Unknown puzzle'], errorMessage: 'Could not find this puzzle.' };
+  }
+
+  switch (check.kind) {
+    case 'py_print_contains': {
+      const token = (check.token || '').toLowerCase();
+      const passed = pyLogs.some((l) => l.toLowerCase().includes(token));
       return {
-        passed: saidHello,
+        passed,
         logs: pyLogs.length ? pyLogs : ['(No output yet)'],
-        robotSteps: saidHello ? 2 : 0,
-        robotMessage: saidHello ? 'Hello! Meow!' : 'Say "Hello"!',
+        robotSteps: passed ? 3 : 0,
+        robotMessage: passed ? `${pyLogs[0]}!` : `Say "${check.token}"!`,
         robotColor: '#FFE135',
-        errorMessage: saidHello ? undefined : 'Almost there! Put "Hello" inside print("Hello").',
+        errorMessage: passed ? undefined : `Put "${check.token}" inside print("...")!`,
       };
     }
 
-    case 'py-2': {
-      const stepsVal = Number(unquote(vars.steps || '0'));
-      const printedSteps = /print\(\s*steps\s*\)/.test(code) || pyLogs.some((l) => Number(l) >= 5);
-      const passed = stepsVal >= 5 && printedSteps;
+    case 'py_var_num': {
+      const name = check.token || 'steps';
+      const target = check.num ?? 5;
+      const val = Number(unquote(vars[name] || '0'));
+      const printed = new RegExp(`print\\(\\s*${name}\\s*\\)`).test(code) || pyLogs.some((l) => Number(l) >= target);
+      const passed = Number.isFinite(val) && val >= target && printed;
       return {
         passed,
-        logs: pyLogs.length ? pyLogs : [`steps = ${Number.isFinite(stepsVal) ? stepsVal : 0}`],
-        robotSteps: Math.min(6, Math.max(0, Number.isFinite(stepsVal) ? stepsVal : 0)),
-        robotMessage: passed ? 'Reached the star!' : `Moved ${Math.max(0, stepsVal || 0)}/5`,
+        logs: pyLogs.length ? pyLogs : [`${name} = ${Number.isFinite(val) ? val : 0}`],
+        robotSteps: Math.min(6, Math.max(0, Math.round((Math.max(0, val || 0) / target) * 5))),
+        robotMessage: passed ? `${name} = ${val}!` : `${name}: ${val || 0}/${target}`,
         robotColor: '#FF5DB1',
-        errorMessage: passed ? undefined : 'Set steps = 5 and keep print(steps) so Robo-Cat walks 5 tiles!',
+        errorMessage: passed ? undefined : `Set ${name} = ${target} and keep print(${name})!`,
       };
     }
 
-    case 'py-3': {
-      const rangeMatch = code.match(/for\s+\w+\s+in\s+range\(\s*(\d+)\s*\)\s*:/);
-      const count = rangeMatch ? Math.min(12, Math.max(0, Number(rangeMatch[1]))) : 0;
-      const hasStarPrint = /print\(\s*["'][^"']*star[^"']*["']\s*\)/i.test(code);
-      const loopLogs = count > 0 && hasStarPrint ? Array.from({ length: count }, (_, i) => `Star #${i + 1}`) : pyLogs;
-      const passed = count >= 4 && hasStarPrint;
+    case 'py_loop_range': {
+      const target = check.num ?? 4;
+      const token = (check.token || 'star').toLowerCase();
+      const m = code.match(/for\s+\w+\s+in\s+range\(\s*(\d+)\s*\)\s*:/);
+      const count = m ? Math.min(12, Math.max(0, Number(m[1]))) : 0;
+      const printed = pyLogs.some((l) => l.toLowerCase().includes(token));
+      const passed = count >= target && printed;
       return {
         passed,
-        logs: loopLogs.length ? loopLogs : ['(Loop did not print stars yet)'],
-        robotSteps: Math.min(5, count),
-        itemsCollected: Array.from({ length: Math.min(4, count) }, () => 'star'),
-        robotMessage: passed ? '4 Stars collected!' : `Found ${count} stars`,
+        logs: count > 0 && printed ? Array.from({ length: count }, (_, i) => `${token} #${i + 1}`) : pyLogs,
+        robotSteps: Math.min(6, count),
+        itemsCollected: Array.from({ length: Math.min(5, count) }, () => token),
+        robotMessage: passed ? `${count} loops done!` : `${count}/${target} loops`,
         robotColor: '#FFE135',
-        errorMessage: passed ? undefined : 'Change range(1) to range(4) and print("Star") inside the loop!',
+        errorMessage: passed ? undefined : `Change range to range(${target}) and print("${token}") inside!`,
       };
     }
 
-    case 'py-4': {
+    case 'py_list_len': {
+      const m = code.match(/items\s*=\s*\[([^\]]*)\]/);
+      const items = (m?.[1] || '').split(',').map((s) => unquote(s).trim()).filter(Boolean);
+      const target = check.num ?? 3;
+      const passed = items.length >= target && /print\(\s*items\s*\)/.test(code);
+      return {
+        passed,
+        logs: items.length ? [`items = [${items.map((x) => `"${x}"`).join(', ')}]`] : ['(Empty list)'],
+        itemsCollected: items.slice(0, 5),
+        robotSteps: Math.min(6, items.length + 1),
+        robotMessage: passed ? `${items.length} items packed!` : `${items.length}/${target} items`,
+        robotColor: '#FF5DB1',
+        errorMessage: passed ? undefined : `Add at least ${target} items inside items = [...] and print(items)!`,
+      };
+    }
+
+    case 'py_def_print': {
+      const token = (check.token || '').toLowerCase();
       const hasDef = /def\s+boost\s*\(\s*\)\s*:/.test(code);
-      const hasZoom = /print\(\s*["'][^"']*zoom[^"']*["']\s*\)/i.test(code);
-      const callsBoost = /(^|\n)\s*boost\s*\(\s*\)/.test(code);
-      const passed = hasDef && hasZoom && callsBoost;
+      const hasWord = pyLogs.some((l) => l.toLowerCase().includes(token));
+      const callsFn = /(^|\n)\s*boost\s*\(\s*\)/.test(code);
+      const passed = hasDef && hasWord && callsFn;
       return {
         passed,
-        logs: passed ? ['Defining boost()...', 'Zoom!'] : pyLogs.length ? pyLogs : ['(Function not called yet)'],
+        logs: passed ? ['Defining boost()...', ...pyLogs] : pyLogs.length ? pyLogs : ['(Function not called yet)'],
         robotSteps: passed ? 6 : hasDef ? 2 : 0,
-        robotMessage: passed ? 'ZOOM! Turbo Boost!' : hasDef ? 'Now call boost()!' : 'Write def boost():',
+        robotMessage: passed ? `${token.toUpperCase()}!` : 'Call boost() below!',
         robotColor: '#FF5DB1',
-        errorMessage: !hasDef
-          ? 'Make sure you keep def boost():'
-          : !hasZoom
-          ? 'Put print("Zoom!") inside def boost():'
-          : !callsBoost
-          ? 'Awesome function! Now call boost() at the bottom to run it!'
-          : undefined,
+        errorMessage: !hasDef ? 'Keep def boost():' : !hasWord ? `Print "${token}!" inside boost()` : !callsFn ? 'Call boost() at the bottom!' : undefined,
       };
     }
 
-    // ============ JAVASCRIPT ============
-    case 'js-1': {
-      const passed = jsLogs.some((l) => l.toLowerCase().includes('kidsmodo') || l.toLowerCase().includes('hi'));
+    case 'py_if_threshold': {
+      const thresh = check.num ?? 50;
+      const token = (check.token || '').toLowerCase();
+      const val = Number(unquote(vars.power || '0'));
+      const hasIf = new RegExp(`if\\s+power\\s*>=\\s*${thresh}`).test(code);
+      const hasWord = pyLogs.some((l) => l.toLowerCase().includes(token));
+      const passed = hasIf && val >= thresh && hasWord;
+      return {
+        passed,
+        logs: passed ? [`power = ${val}`, ...pyLogs] : [`power = ${val || 0}`],
+        robotSteps: passed ? 6 : 1,
+        robotMessage: passed ? 'King Rule Passed!' : `Need power >= ${thresh}`,
+        robotColor: '#FFE135',
+        errorMessage: passed ? undefined : `Set power >= ${thresh} and print("${token}!") inside the if block!`,
+      };
+    }
+
+    case 'js_log_contains': {
+      const token = (check.token || '').toLowerCase();
+      const passed = jsLogs.some((l) => l.toLowerCase().includes(token));
       return {
         passed,
         logs: jsLogs.length ? jsLogs : ['(Console is quiet)'],
-        robotSteps: passed ? 2 : 0,
-        robotMessage: passed ? 'Hi KidsModo!' : 'Try console.log("Hi KidsModo");',
+        robotSteps: passed ? 3 : 0,
+        robotMessage: passed ? `${jsLogs[0]}!` : `Log "${check.token}"!`,
         robotColor: '#FF5DB1',
-        errorMessage: passed ? undefined : 'Type console.log("Hi KidsModo"); inside the editor!',
+        errorMessage: passed ? undefined : `Type console.log("${check.token}");!`,
       };
     }
 
-    case 'js-2': {
-      const scoreVal = Number(unquote(vars.score || '0'));
-      const logged = /console\.log\(\s*score\s*\)/.test(code) || jsLogs.some((l) => Number(l) >= 10);
-      const passed = scoreVal >= 10 && logged;
+    case 'js_var_num': {
+      const name = check.token || 'score';
+      const target = check.num ?? 10;
+      const val = Number(unquote(vars[name] || '0'));
+      const logged = new RegExp(`console\\.log\\(\\s*${name}\\s*\\)`).test(code) || jsLogs.some((l) => Number(l) >= target);
+      const passed = Number.isFinite(val) && val >= target && logged;
       return {
         passed,
-        logs: jsLogs.length ? jsLogs : [`score = ${Number.isFinite(scoreVal) ? scoreVal : 0}`],
-        robotSteps: Math.min(5, Math.max(0, Math.floor((scoreVal || 0) / 2))),
-        itemsCollected: Array.from({ length: Math.min(4, Math.floor((scoreVal || 0) / 2.5)) }, () => 'coin'),
-        robotMessage: passed ? 'Score 10 Unlocked!' : `Score: ${scoreVal || 0}/10`,
+        logs: jsLogs.length ? jsLogs : [`${name} = ${val || 0}`],
+        robotSteps: Math.min(6, Math.round((Math.max(0, val || 0) / target) * 5)),
+        robotMessage: passed ? `${name}: ${val}!` : `${val || 0}/${target}`,
         robotColor: '#FFE135',
-        errorMessage: passed ? undefined : 'Set let score = 10; and keep console.log(score);!',
+        errorMessage: passed ? undefined : `Set let ${name} = ${target}; and console.log(${name});!`,
       };
     }
 
-    case 'js-3': {
-      const arrMatch = code.match(/const\s+gems\s*=\s*\[([^\]]*)\]|let\s+gems\s*=\s*\[([^\]]*)\]/);
-      const rawItems = (arrMatch?.[1] || arrMatch?.[2] || '')
-        .split(',')
-        .map((s) => unquote(s).trim())
-        .filter(Boolean);
-      const passed = rawItems.length >= 3 && /console\.log\(\s*gems\s*\)/.test(code);
+    case 'js_array_len': {
+      const m = code.match(/(?:const|let|var)\s+gems\s*=\s*\[([^\]]*)\]/);
+      const items = (m?.[1] || '').split(',').map((s) => unquote(s).trim()).filter(Boolean);
+      const target = check.num ?? 3;
+      const passed = items.length >= target && /console\.log\(\s*gems\s*\)/.test(code);
       return {
         passed,
-        logs: rawItems.length ? [`gems = [${rawItems.map((i) => `"${i}"`).join(', ')}]`] : ['(No gems in array)'],
-        itemsCollected: rawItems.slice(0, 5),
-        robotSteps: Math.min(5, rawItems.length + 1),
-        robotMessage: passed ? `${rawItems.length} Gems ready!` : `${rawItems.length}/3 Gems`,
+        logs: items.length ? [`gems = [${items.map((x) => `"${x}"`).join(', ')}]`] : ['(No gems yet)'],
+        itemsCollected: items.slice(0, 5),
+        robotSteps: Math.min(6, items.length + 1),
+        robotMessage: passed ? `${items.length} Gems ready!` : `${items.length}/${target} Gems`,
         robotColor: '#FF5DB1',
-        errorMessage: passed ? undefined : 'Add at least 3 gem names inside const gems = ["ruby", "gold", "pink"];',
+        errorMessage: passed ? undefined : `Add at least ${target} items inside gems = [...]!`,
       };
     }
 
-    case 'js-4': {
+    case 'js_loop_count': {
+      const target = check.num ?? 3;
+      const token = (check.token || '').toLowerCase();
+      const m = code.match(/i\s*<\s*(\d+)/);
+      const count = m ? Math.min(12, Math.max(0, Number(m[1]))) : 0;
+      const logged = jsLogs.some((l) => l.toLowerCase().includes(token));
+      const passed = count >= target && logged;
+      return {
+        passed,
+        logs: count > 0 && logged ? Array.from({ length: count }, (_, i) => `${token} #${i + 1}`) : jsLogs,
+        robotSteps: Math.min(6, count),
+        itemsCollected: Array.from({ length: Math.min(5, count) }, () => token),
+        robotMessage: passed ? `Looped ${count} times!` : `${count}/${target}`,
+        robotColor: '#FFE135',
+        errorMessage: passed ? undefined : `Update loop condition to i < ${target} and log "${token}"!`,
+      };
+    }
+
+    case 'js_fn_if': {
+      const thresh = check.num ?? 50;
+      const token = (check.token || '').toLowerCase();
       const hasFn = /function\s+checkWin\s*\(\s*\w+\s*\)/.test(code);
-      const hasIf = /if\s*\(\s*\w+\s*>=\s*50\s*\)/.test(code);
-      const hasWinLog = /console\.log\(\s*["'][^"']*win[^"']*["']\s*\)/i.test(code);
-      const callsFn = /checkWin\(\s*(\d+)\s*\)/.exec(code);
-      const callVal = callsFn ? Number(callsFn[1]) : 0;
-      const passed = hasFn && hasIf && hasWinLog && callVal >= 50;
+      const hasIf = /if\s*\(\s*\w+\s*>=\s*\d+\s*\)/.test(code);
+      const hasLog = jsLogs.some((l) => l.toLowerCase().includes(token));
+      const callM = /checkWin\(\s*(\d+)\s*\)/.exec(code);
+      const callVal = callM ? Number(callM[1]) : 0;
+      const passed = hasFn && hasIf && hasLog && callVal >= thresh;
       return {
         passed,
-        logs: passed ? [`checkWin(${callVal})`, 'You Win!'] : jsLogs.length ? jsLogs : ['(Nothing logged yet)'],
+        logs: passed ? [`checkWin(${callVal})`, ...jsLogs] : jsLogs.length ? jsLogs : ['(Nothing logged)'],
         robotSteps: passed ? 6 : 1,
-        robotMessage: passed ? 'YOU WIN!' : 'Check if (pts >= 50)',
+        robotMessage: passed ? 'YOU WIN!' : `Call checkWin(${thresh + 20});`,
         robotColor: '#FFE135',
-        errorMessage: !hasWinLog
-          ? 'Inside the if block, type console.log("You Win!");'
-          : !callsFn || callVal < 50
-          ? 'Call checkWin(80); with a number 50 or bigger!'
-          : !hasIf
-          ? 'Keep the if (pts >= 50) check!'
-          : undefined,
+        errorMessage: passed ? undefined : `Log "${token}!" inside if (pts >= ${thresh}) and call checkWin(${thresh + 20});!`,
       };
     }
 
-    // ============ PYGAME ============
-    case 'pg-1': {
+    case 'pg_color': {
       const pygameState = parsePygameState(code, vars);
       const passed = pygameState.bgColor !== '#111118';
       return {
         passed,
-        logs: [`screen.fill(${pygameState.bgColor})`, passed ? 'Canvas painted!' : 'Still black background'],
+        logs: [`screen.fill(${pygameState.bgColor})`, passed ? 'Canvas painted!' : 'Still black'],
         pygameState,
-        errorMessage: passed ? undefined : 'Change screen.fill("black") to "pink" or "yellow"!',
+        errorMessage: passed ? undefined : 'Change screen.fill("black") to a bright color like "pink" or "yellow"!',
       };
     }
 
-    case 'pg-2': {
+    case 'pg_size_min': {
+      const minNum = check.minNum ?? 45;
       const pygameState = parsePygameState(code, vars);
-      const passed = pygameState.spriteSize >= 45;
+      const passed = pygameState.spriteSize >= minNum;
       return {
         passed,
         logs: [`Hero radius = ${pygameState.spriteSize}px`],
         pygameState,
-        errorMessage: passed ? undefined : `Your hero is ${pygameState.spriteSize}px. Make the radius 45 or bigger!`,
+        errorMessage: passed ? undefined : `Make the radius ${minNum} or bigger!`,
       };
     }
 
-    case 'pg-3': {
+    case 'pg_speed_min': {
+      const minX = check.num ?? 4;
+      const minY = check.minNum ?? 3;
       const pygameState = parsePygameState(code, vars);
-      const passed = Math.abs(pygameState.speedX) >= 4 && Math.abs(pygameState.speedY) >= 3;
+      const passed = Math.abs(pygameState.speedX) >= minX && Math.abs(pygameState.speedY) >= minY;
       return {
         passed,
         logs: [`speed_x = ${pygameState.speedX}, speed_y = ${pygameState.speedY}`],
         pygameState,
-        errorMessage: passed ? undefined : 'Set speed_x = 5 and speed_y = 4 so the ball zooms across the arena!',
+        errorMessage: passed ? undefined : `Set speed_x >= ${minX} and speed_y >= ${minY}!`,
       };
     }
 
-    case 'pg-4': {
+    case 'pg_score_shape': {
+      const scoreTarget = check.num ?? 100;
       const pygameState = parsePygameState(code, vars);
       const passed =
-        pygameState.score >= 100 &&
+        pygameState.score >= scoreTarget &&
         Math.abs(pygameState.speedX) >= 4 &&
-        (pygameState.shape === 'star' || pygameState.shape === 'square') &&
-        pygameState.spriteSize >= 35;
+        pygameState.spriteSize >= 35 &&
+        (pygameState.shape === 'star' || pygameState.shape === 'square');
       return {
         passed,
-        logs: [
-          `score = ${pygameState.score}`,
-          `speed = (${pygameState.speedX}, ${pygameState.speedY})`,
-          `shape = "${pygameState.shape}", size = ${pygameState.spriteSize}`,
-        ],
+        logs: [`score = ${pygameState.score}`, `speed = (${pygameState.speedX}, ${pygameState.speedY})`, `shape = "${pygameState.shape}"`],
         pygameState,
-        errorMessage: passed
-          ? undefined
-          : 'Set score = 100, speed_x = 6, shape = "star" (or "square"), and size = 40!',
+        errorMessage: passed ? undefined : `Set score = ${scoreTarget}, speed_x = 5, shape = "${check.shape || 'star'}", and size = 40!`,
       };
     }
 
-    // ============ TKINTER ============
-    case 'tk-1': {
+    case 'tk_title': {
       const tkinterState = parseTkinterState(code);
-      const cleanTitle = tkinterState.title.trim().toLowerCase();
-      const passed = cleanTitle.length > 0 && cleanTitle !== 'untitled';
+      const clean = tkinterState.title.trim().toLowerCase();
+      const passed = clean.length > 0 && clean !== 'untitled';
       return {
         passed,
         logs: [`Window title: "${tkinterState.title}"`],
         tkinterState,
-        errorMessage: passed ? undefined : 'Rename root.title("Untitled") to your own cool app title!',
+        errorMessage: passed ? undefined : 'Rename root.title("Untitled") to your own app title!',
       };
     }
 
-    case 'tk-2': {
+    case 'tk_label_text': {
       const tkinterState = parseTkinterState(code);
-      const hasValidLabel = tkinterState.widgets.some(
-        (w) => w.type === 'Label' && w.text.trim().length > 0 && w.text !== '(empty label)'
-      );
-      const hasPack = /\.pack\(\)/.test(code);
-      const passed = hasValidLabel && hasPack;
+      const hasValid = tkinterState.widgets.some((w) => w.type === 'Label' && w.text.trim() && w.text !== '(empty label)');
+      const passed = hasValid && /\.pack\(\)/.test(code);
       return {
         passed,
-        logs: [`Labels rendered: ${tkinterState.widgets.filter((w) => w.type === 'Label').length}`],
+        logs: [`Labels: ${tkinterState.widgets.filter((w) => w.type === 'Label').length}`],
         tkinterState,
-        errorMessage: passed ? undefined : 'Give your tk.Label some text like text="Welcome!" and keep .pack()!',
+        errorMessage: passed ? undefined : 'Give tk.Label non-empty text="..." and keep .pack()!',
       };
     }
 
-    case 'tk-3': {
+    case 'tk_button_color': {
+      const targetColor = normalizeColor(check.token || 'pink', '#FF5DB1').toLowerCase();
       const tkinterState = parseTkinterState(code);
-      const pinkBtn = tkinterState.widgets.find(
-        (w) => w.type === 'Button' && w.text.trim().length > 0 && (w.bg || '').toLowerCase() === '#ff5db1'
-      );
-      const passed = Boolean(pinkBtn) && /\.pack\(\)/.test(code);
+      const hasBtn = tkinterState.widgets.some((w) => w.type === 'Button' && w.text.trim().length > 0 && (w.bg || '').toLowerCase() === targetColor);
+      const passed = hasBtn && /\.pack\(\)/.test(code);
       return {
         passed,
-        logs: [`Buttons rendered: ${tkinterState.widgets.filter((w) => w.type === 'Button').length}`],
+        logs: [`Buttons: ${tkinterState.widgets.filter((w) => w.type === 'Button').length}`],
         tkinterState,
-        errorMessage: passed
-          ? undefined
-          : 'Make sure tk.Button has text="Play Now" and bg="pink", then call .pack()!',
+        errorMessage: passed ? undefined : `Add text="..." and bg="${check.token || 'pink'}" on tk.Button, then .pack()!`,
       };
     }
 
-    case 'tk-4': {
+    case 'tk_full_form': {
       const tkinterState = parseTkinterState(code);
       const hasLabel = tkinterState.widgets.some((w) => w.type === 'Label');
       const hasEntry = tkinterState.widgets.some((w) => w.type === 'Entry');
@@ -438,21 +460,10 @@ export function evaluatePuzzleCode(puzzleId: string, rawCode: string): Evaluatio
       const passed = hasLabel && hasEntry && hasButton;
       return {
         passed,
-        logs: [
-          `Label: ${hasLabel ? 'OK' : 'Missing'}`,
-          `Entry: ${hasEntry ? 'OK' : 'Missing'}`,
-          `Button: ${hasButton ? 'OK' : 'Missing'}`,
-        ],
+        logs: [`Label: ${hasLabel ? 'OK' : 'Missing'}`, `Entry: ${hasEntry ? 'OK' : 'Missing'}`, `Button: ${hasButton ? 'OK' : 'Missing'}`],
         tkinterState,
         errorMessage: passed ? undefined : 'Add tk.Entry(root).pack() so your app has a Label, Entry, and Button!',
       };
     }
-
-    default:
-      return {
-        passed: false,
-        logs: ['Unknown puzzle'],
-        errorMessage: 'Could not find this puzzle.',
-      };
   }
 }

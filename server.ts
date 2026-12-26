@@ -10,7 +10,8 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const isProdEnv = process.env.NODE_ENV === 'production';
+const isDevFlag = process.argv.includes('--dev');
+const isProdEnv = !isDevFlag && process.env.NODE_ENV === 'production';
 const PORT = isProdEnv
   ? Number(process.env.PORT || 3000)
   : Number(process.env.APP_PORT || 3000);
@@ -28,6 +29,17 @@ type CompletedPuzzleRecord = {
   attempts: number;
   usedHint: boolean;
   stars: number;
+};
+
+type ExamResultRecord = {
+  id: string;
+  completedAt: string;
+  score: number;
+  total: number;
+  passed: boolean;
+  secondsUsed: number;
+  violations: number;
+  tracks: string[];
 };
 
 type StoredAccount = {
@@ -48,6 +60,10 @@ type StoredAccount = {
   attemptsByPuzzle: Record<string, number>;
   unlockedBadges: string[];
   totalPlaySeconds: number;
+  streakDays?: number;
+  lastActiveDate?: string;
+  practiceSolved?: number;
+  examResults?: ExamResultRecord[];
 };
 
 type StoredSession = {
@@ -74,6 +90,10 @@ type PublicUser = {
   attemptsByPuzzle: Record<string, number>;
   unlockedBadges: string[];
   totalPlaySeconds: number;
+  streakDays: number;
+  lastActiveDate: string;
+  practiceSolved: number;
+  examResults: ExamResultRecord[];
 };
 
 function ensureDataDir(): void {
@@ -146,6 +166,10 @@ function sanitizeUser(account: StoredAccount): PublicUser {
     attemptsByPuzzle: account.attemptsByPuzzle || {},
     unlockedBadges: account.unlockedBadges || [],
     totalPlaySeconds: account.totalPlaySeconds || 0,
+    streakDays: account.streakDays || 0,
+    lastActiveDate: account.lastActiveDate || '',
+    practiceSolved: account.practiceSolved || 0,
+    examResults: Array.isArray(account.examResults) ? account.examResults : [],
   };
 }
 
@@ -301,6 +325,10 @@ app.post('/api/auth/signup', (req, res) => {
     attemptsByPuzzle: {},
     unlockedBadges: [],
     totalPlaySeconds: 0,
+    streakDays: 0,
+    lastActiveDate: '',
+    practiceSolved: 0,
+    examResults: [],
   };
 
   accounts.push(newAccount);
@@ -431,6 +459,55 @@ app.put('/api/profile/progress', (req, res) => {
     account.unlockedBadges = Array.from(merged);
   }
 
+  if (typeof body.streakDays === 'number' && Number.isFinite(body.streakDays) && body.streakDays >= 0 && body.streakDays <= 36500) {
+    account.streakDays = Math.floor(body.streakDays);
+  }
+
+  if (typeof body.lastActiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.lastActiveDate)) {
+    if (!account.lastActiveDate || body.lastActiveDate >= account.lastActiveDate) {
+      account.lastActiveDate = body.lastActiveDate;
+    }
+  }
+
+  if (typeof body.practiceSolved === 'number' && Number.isFinite(body.practiceSolved) && body.practiceSolved >= 0 && body.practiceSolved <= 100000) {
+    account.practiceSolved = Math.max(account.practiceSolved || 0, Math.floor(body.practiceSolved));
+  }
+
+  if (Array.isArray(body.examResults)) {
+    const allowedTracks = new Set(['python', 'javascript', 'pygame', 'tkinter']);
+    const existingList = Array.isArray(account.examResults) ? account.examResults : [];
+    const byId = new Map<string, ExamResultRecord>();
+    for (const item of existingList) {
+      if (item && typeof item.id === 'string') byId.set(item.id, item);
+    }
+    for (const raw of body.examResults) {
+      if (!raw || typeof raw !== 'object') continue;
+      const r = raw as Partial<ExamResultRecord>;
+      const id = typeof r.id === 'string' && /^[a-zA-Z0-9_-]{4,64}$/.test(r.id) ? r.id : '';
+      if (!id || byId.has(id)) continue;
+      const total = typeof r.total === 'number' ? Math.max(1, Math.min(20, Math.floor(r.total))) : 3;
+      const score = typeof r.score === 'number' ? Math.max(0, Math.min(total, Math.floor(r.score))) : 0;
+      const secondsUsed = typeof r.secondsUsed === 'number' ? Math.max(0, Math.min(7200, Math.floor(r.secondsUsed))) : 0;
+      const violations = typeof r.violations === 'number' ? Math.max(0, Math.min(99, Math.floor(r.violations))) : 0;
+      const tracks = Array.isArray(r.tracks)
+        ? r.tracks.filter((tr): tr is string => typeof tr === 'string' && allowedTracks.has(tr)).slice(0, 10)
+        : [];
+      byId.set(id, {
+        id,
+        completedAt: typeof r.completedAt === 'string' ? r.completedAt.slice(0, 40) : new Date().toISOString(),
+        score,
+        total,
+        passed: Boolean(r.passed),
+        secondsUsed,
+        violations,
+        tracks,
+      });
+    }
+    account.examResults = Array.from(byId.values())
+      .sort((a, b) => (b.completedAt > a.completedAt ? 1 : -1))
+      .slice(0, 100);
+  }
+
   account.updatedAt = new Date().toISOString();
   persistAccounts();
 
@@ -525,7 +602,7 @@ app.get('/api/parents/report', (req, res) => {
   const level = Math.floor(account.xp / 150) + 1;
 
   if (format === 'csv') {
-    const header = ['Child Name', 'Age', 'Level', 'XP', 'Track', 'Puzzle ID', 'Stars', 'Attempts', 'Used Hint', 'Completed At'];
+    const header = ['Child Name', 'Age', 'Level', 'XP', 'Streak Days', 'Practice Solved', 'Track', 'Puzzle ID', 'Stars', 'Attempts', 'Used Hint', 'Completed At'];
     const rows = completedList.length
       ? completedList.map((p) =>
           [
@@ -533,6 +610,8 @@ app.get('/api/parents/report', (req, res) => {
             account.age,
             level,
             account.xp,
+            account.streakDays || 0,
+            account.practiceSolved || 0,
             p.track,
             p.puzzleId,
             p.stars,
@@ -544,7 +623,7 @@ app.get('/api/parents/report', (req, res) => {
             .join(',')
         )
       : [
-          [account.childName, account.age, level, account.xp, 'none', 'none', 0, 0, 'No', new Date().toISOString()]
+          [account.childName, account.age, level, account.xp, account.streakDays || 0, account.practiceSolved || 0, 'none', 'none', 0, 0, 'No', new Date().toISOString()]
             .map(csvSafeCell)
             .join(','),
         ];
@@ -562,6 +641,10 @@ app.get('/api/parents/report', (req, res) => {
     age: account.age,
     level,
     xp: account.xp,
+    streakDays: account.streakDays || 0,
+    lastActiveDate: account.lastActiveDate || '',
+    practiceSolved: account.practiceSolved || 0,
+    examResults: Array.isArray(account.examResults) ? account.examResults : [],
     totalPlaySeconds: account.totalPlaySeconds,
     dailyLimitMinutes: account.dailyLimitMinutes,
     badgesCount: account.unlockedBadges.length,
@@ -576,12 +659,15 @@ app.all('/api/*', (_req, res) => {
 });
 
 async function startServer(): Promise<void> {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = isProdEnv;
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR !== 'true',
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -599,8 +685,12 @@ async function startServer(): Promise<void> {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`KidsModo CodeLearn server running on http://localhost:${PORT}`);
+  });
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    console.error(`Server failed to bind port ${PORT}:`, err.message);
+    process.exit(1);
   });
 }
 
