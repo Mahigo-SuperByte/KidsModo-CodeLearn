@@ -68,7 +68,7 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1' && !user) {
-      const demo = createDemoProfile('Maya', 8, 'cat', language);
+      const demo = createDemoProfile('Maya', 8, 'bottts:MayaStar', language);
       setUser(demo);
       setScreen('hub');
     }

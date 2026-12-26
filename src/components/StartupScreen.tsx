@@ -1,10 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Globe, Play, Sparkles, UserCheck, UserPlus, Volume2 } from 'lucide-react';
+import { Dices, Globe, Play, Sparkles, UserCheck, UserPlus, Volume2 } from 'lucide-react';
 import type { LanguageCode, UserProfile } from '../types';
-import { AVATAR_OPTIONS } from '../game/puzzles';
 import type { TranslationDict } from '../i18n/translations';
 import { signInAccount, signUpAccount } from '../utils/api';
-import { AvatarIcon } from './AvatarIcon';
+import {
+  AvatarIcon,
+  DICEBEAR_STYLES,
+  formatAvatarId,
+  getRandomSeed,
+  type DiceBearStyleId,
+} from './AvatarIcon';
 import { soundEngine } from '../audio/soundEngine';
 
 interface StartupScreenProps {
@@ -31,12 +36,15 @@ export function StartupScreen({
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
   const [childName, setChildName] = useState('');
   const [age, setAge] = useState(8);
-  const [avatarId, setAvatarId] = useState('cat');
+  const [avatarStyle, setAvatarStyle] = useState<DiceBearStyleId>('bottts');
+  const [avatarSeed, setAvatarSeed] = useState('MayaStar');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [parentPin, setParentPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const effectiveAvatarId = formatAvatarId(avatarStyle, avatarSeed || childName || 'KidsModo');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -73,7 +81,7 @@ export function StartupScreen({
           childName: childName.trim(),
           age,
           parentPin: parentPin.trim(),
-          avatarId,
+          avatarId: effectiveAvatarId,
           language,
         });
         soundEngine.playSuccess();
@@ -107,17 +115,13 @@ export function StartupScreen({
 
   const handleQuickDemo = () => {
     soundEngine.playSuccess();
-    onStartDemo(childName.trim() || 'Alex', age, avatarId);
+    onStartDemo(childName.trim() || 'Alex', age, effectiveAvatarId);
   };
 
   return (
     <div className="min-h-screen w-full bg-switch-dots flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-      {/* Decorative Switch side accent strips */}
-      <div className="hidden lg:block fixed left-0 top-0 bottom-0 w-10 bg-[#FFE135] border-r-4 border-[#0F0F14]" aria-hidden="true" />
-      <div className="hidden lg:block fixed right-0 top-0 bottom-0 w-10 bg-[#FF5DB1] border-l-4 border-[#0F0F14]" aria-hidden="true" />
-
       {/* Quick Top-Right Utilities */}
-      <div className="fixed top-4 right-4 lg:right-14 flex items-center gap-2 z-20">
+      <div className="fixed top-4 right-4 sm:right-6 flex items-center gap-2 z-20">
         <button
           type="button"
           onClick={() => {
@@ -269,29 +273,58 @@ export function StartupScreen({
                     </div>
                   </div>
 
-                  {/* Hero Avatar Picker */}
-                  <div>
-                    <div className="text-xs text-[#FF5DB1] mb-1.5">{t.pickAvatar}</div>
-                    <div className="grid grid-cols-6 gap-2">
-                      {AVATAR_OPTIONS.map((av) => (
-                        <button
-                          key={av.id}
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playButton();
-                            setAvatarId(av.id);
-                          }}
-                          aria-label={av.label}
-                          title={av.label}
-                          className={`p-1.5 rounded-xl border-2 transition-transform hover:scale-110 active:scale-95 cursor-pointer flex items-center justify-center ${
-                            avatarId === av.id
-                              ? 'bg-[#FFE135]/20 border-[#FFE135] scale-105'
-                              : 'bg-[#0F0F14] border-white/15'
-                          }`}
-                        >
-                          <AvatarIcon id={av.id} size={34} />
-                        </button>
-                      ))}
+                  {/* DiceBear Avatar Seed Picker */}
+                  <div className="bg-[#0F0F14] border-2 border-white/15 rounded-2xl p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="km-avatar-seed" className="text-xs text-[#FF5DB1]">
+                        {t.pickAvatar} (DiceBear Seed)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playButton();
+                          setAvatarSeed(getRandomSeed());
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] text-[#FFE135] hover:underline cursor-pointer"
+                      >
+                        <Dices className="w-3.5 h-3.5" />
+                        <span>Random</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="shrink-0">
+                        <AvatarIcon id={effectiveAvatarId} size={58} />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <input
+                          id="km-avatar-seed"
+                          type="text"
+                          value={avatarSeed}
+                          onChange={(e) => setAvatarSeed(e.target.value.slice(0, 40))}
+                          placeholder="Type any word or name..."
+                          className="w-full rounded-xl bg-[#181822] border-2 border-white/20 focus:border-[#FFE135] outline-none px-3 py-1.5 text-white font-fredoka-body text-sm"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {DICEBEAR_STYLES.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playButton();
+                                setAvatarStyle(st.id);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] border-2 transition-transform active:scale-95 cursor-pointer ${
+                                avatarStyle === st.id
+                                  ? 'bg-[#FFE135] text-[#0F0F14] border-[#0F0F14]'
+                                  : 'bg-[#181822] text-white/75 border-white/15 hover:text-white'
+                              }`}
+                            >
+                              {st.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>

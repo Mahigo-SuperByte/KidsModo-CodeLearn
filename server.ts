@@ -10,7 +10,10 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+const isProdEnv = process.env.NODE_ENV === 'production';
+const PORT = isProdEnv
+  ? Number(process.env.PORT || 3000)
+  : Number(process.env.APP_PORT || 3000);
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
@@ -248,7 +251,9 @@ app.post('/api/auth/signup', (req, res) => {
   const childName = typeof req.body?.childName === 'string' ? req.body.childName.trim().slice(0, 32) : '';
   const age = Number(req.body?.age);
   const parentPin = typeof req.body?.parentPin === 'string' ? req.body.parentPin.trim() : '';
-  const avatarId = typeof req.body?.avatarId === 'string' ? req.body.avatarId.slice(0, 24) : 'cat';
+  const avatarId = typeof req.body?.avatarId === 'string' && /^[a-zA-Z0-9_.: -]{1,64}$/.test(req.body.avatarId)
+    ? req.body.avatarId.trim()
+    : 'bottts:KidsModo';
   const language = VALID_LANGUAGES.has(req.body?.language) ? String(req.body.language) : 'en';
 
   if (!isValidUsername(username)) {
@@ -383,8 +388,8 @@ app.put('/api/profile/progress', (req, res) => {
     account.language = body.language;
   }
 
-  if (typeof body.avatarId === 'string' && /^[a-z0-9_-]{1,24}$/.test(body.avatarId)) {
-    account.avatarId = body.avatarId;
+  if (typeof body.avatarId === 'string' && /^[a-zA-Z0-9_.: -]{1,64}$/.test(body.avatarId)) {
+    account.avatarId = body.avatarId.trim();
   }
 
   if (body.completedPuzzles && typeof body.completedPuzzles === 'object' && !Array.isArray(body.completedPuzzles)) {
