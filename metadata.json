@@ -1,0 +1,6 @@
+{
+  "name": "KidsModo CodeLearn",
+  "description": "A playful Nintendo Switch-inspired coding game for kids teaching Python, JavaScript, Pygame, and Tkinter with a Monaco code editor, multi-track OST music, badges, 8 languages, parental controls, and account persistence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

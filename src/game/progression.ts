@@ -1,0 +1,138 @@
+import type { CompletedPuzzleRecord, TrackId, UserProfile } from '../types';
+import { PUZZLES } from './puzzles';
+
+export const XP_PER_LEVEL = 150;
+
+export interface LevelInfo {
+  level: number;
+  title: string;
+  currentXp: number;
+  levelStartXp: number;
+  nextLevelXp: number;
+  progressPercent: number;
+}
+
+const LEVEL_TITLES = [
+  'Starter Spark',
+  'Loop Explorer',
+  'Script Buddy',
+  'Bug Buster',
+  'Pixel Coder',
+  'Game Builder',
+  'GUI Creator',
+  'Code Ninja',
+  'Logic Hero',
+  'Coding Expert',
+];
+
+export function getLevelInfo(xp: number): LevelInfo {
+  const safeXp = Math.max(0, Math.floor(xp || 0));
+  const level = Math.floor(safeXp / XP_PER_LEVEL) + 1;
+  const levelStartXp = (level - 1) * XP_PER_LEVEL;
+  const nextLevelXp = level * XP_PER_LEVEL;
+  const progressPercent = Math.min(100, Math.round(((safeXp - levelStartXp) / XP_PER_LEVEL) * 100));
+  const title = LEVEL_TITLES[Math.min(LEVEL_TITLES.length - 1, level - 1)];
+
+  return {
+    level,
+    title,
+    currentXp: safeXp,
+    levelStartXp,
+    nextLevelXp,
+    progressPercent,
+  };
+}
+
+export function calculateStars(attempts: number, usedHint: boolean): number {
+  if (!usedHint && attempts <= 2) return 3;
+  if (attempts <= 4) return 2;
+  return 1;
+}
+
+export function countCompletedInTrack(
+  completedPuzzles: Record<string, CompletedPuzzleRecord>,
+  track: TrackId
+): number {
+  const validIds = new Set(PUZZLES.filter((p) => p.track === track).map((p) => p.id));
+  return Object.keys(completedPuzzles).filter((id) => validIds.has(id)).length;
+}
+
+export function evaluateUnlockedBadges(
+  completedPuzzles: Record<string, CompletedPuzzleRecord>,
+  existingBadges: string[]
+): { badges: string[]; newlyUnlocked: string[] } {
+  const unlocked = new Set(existingBadges);
+  const completedList = Object.values(completedPuzzles);
+  const totalCompleted = completedList.length;
+
+  const pyCount = countCompletedInTrack(completedPuzzles, 'python');
+  const jsCount = countCompletedInTrack(completedPuzzles, 'javascript');
+  const pgCount = countCompletedInTrack(completedPuzzles, 'pygame');
+  const tkCount = countCompletedInTrack(completedPuzzles, 'tkinter');
+  const hintFreeCount = completedList.filter((c) => !c.usedHint).length;
+
+  const checks: [string, boolean][] = [
+    ['first_spark', totalCompleted >= 1],
+    ['python_pal', pyCount >= 2],
+    ['python_master', pyCount >= 4],
+    ['js_jumper', jsCount >= 2],
+    ['js_master', jsCount >= 4],
+    ['pygame_maker', pgCount >= 2],
+    ['pygame_master', pgCount >= 4],
+    ['tkinter_builder', tkCount >= 2],
+    ['tkinter_master', tkCount >= 4],
+    ['polyglot_kid', pyCount >= 1 && jsCount >= 1 && pgCount >= 1 && tkCount >= 1],
+    ['hint_free_pro', hintFreeCount >= 3],
+    ['coding_expert', totalCompleted >= PUZZLES.length],
+  ];
+
+  const newlyUnlocked: string[] = [];
+  for (const [id, ok] of checks) {
+    if (ok && !unlocked.has(id)) {
+      unlocked.add(id);
+      newlyUnlocked.push(id);
+    }
+  }
+
+  return {
+    badges: Array.from(unlocked),
+    newlyUnlocked,
+  };
+}
+
+export function buildProgressCsv(user: UserProfile): string {
+  const safeCell = (val: unknown): string => {
+    let str = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
+  const levelInfo = getLevelInfo(user.xp);
+  const headers = ['Child Name', 'Age', 'Level', 'Level Title', 'XP', 'Track', 'Puzzle ID', 'Stars', 'Attempts', 'Used Hint', 'Completed At'];
+  const completed = Object.values(user.completedPuzzles);
+  const rows = completed.length
+    ? completed.map((c) =>
+        [
+          user.childName,
+          user.age,
+          levelInfo.level,
+          levelInfo.title,
+          user.xp,
+          c.track,
+          c.puzzleId,
+          c.stars,
+          c.attempts,
+          c.usedHint ? 'Yes' : 'No',
+          c.completedAt,
+        ]
+          .map(safeCell)
+          .join(',')
+      )
+    : [
+        [user.childName, user.age, levelInfo.level, levelInfo.title, user.xp, 'none', 'none', 0, 0, 'No', new Date().toISOString()]
+          .map(safeCell)
+          .join(','),
+      ];
+
+  return [headers.join(','), ...rows].join('\n');
+}
