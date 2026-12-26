@@ -57,6 +57,7 @@ export interface UserProfile {
   totalPlaySeconds: number;
   streakDays?: number;
   lastActiveDate?: string;
+  birthDate?: string;
   practiceSolved?: number;
   examResults?: ExamResultRecord[];
   isDemo?: boolean;

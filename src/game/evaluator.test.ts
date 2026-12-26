@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PUZZLES, TOTAL_PUZZLES } from './puzzles';
 import { evaluatePuzzleCode, previewSandboxCode } from './evaluator';
-import { calculateStars, computeNextStreak, evaluateUnlockedBadges, getLevelInfo } from './progression';
+import {
+  calculateAgeFromBirthDate,
+  calculateStars,
+  computeNextStreak,
+  evaluateUnlockedBadges,
+  getLevelInfo,
+} from './progression';
 import { mergeUserProfiles } from '../utils/idb';
 import { buildCertificateCode, buildCertificateSvg, escapeXml } from '../utils/certificate';
 
@@ -162,4 +168,26 @@ test('certificate SVG builder escapes untrusted characters and includes stats', 
   assert.ok(svg.includes('3/3'));
   assert.ok(svg.includes('1:35'));
   assert.ok(svg.includes(code));
+});
+
+test('calculateAgeFromBirthDate validates calendar dates and 5-14 range', () => {
+  const ref = new Date(2026, 11, 26, 12, 0, 0);
+  const jan2015 = calculateAgeFromBirthDate('2015-01-05', ref);
+  assert.equal(jan2015.valid, true);
+  assert.equal(jan2015.age, 11);
+
+  const exact = calculateAgeFromBirthDate('2018-12-26', ref);
+  assert.equal(exact.valid, true);
+  assert.equal(exact.age, 8);
+
+  const dayBefore = calculateAgeFromBirthDate('2018-12-27', ref);
+  assert.equal(dayBefore.valid, true);
+  assert.equal(dayBefore.age, 7);
+
+  const tooYoung = calculateAgeFromBirthDate('2024-01-01', ref);
+  assert.equal(tooYoung.valid, false);
+  assert.equal(tooYoung.age, 2);
+
+  const invalidDate = calculateAgeFromBirthDate('2018-02-30', ref);
+  assert.equal(invalidDate.valid, false);
 });

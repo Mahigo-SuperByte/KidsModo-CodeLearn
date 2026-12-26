@@ -201,13 +201,14 @@ export default function App() {
     setScreen('hub');
   };
 
-  const handleStartDemo = async (childName: string, age: number, avatarId: string) => {
+  const handleStartDemo = async (childName: string, age: number, avatarId: string, birthDate?: string) => {
     const existingIdbDemo = await loadAccountFromIdb('demo-player');
     const base = existingIdbDemo || loadDemoProfile(childName, age, avatarId, language);
     const demo: UserProfile = {
       ...base,
       childName: childName || base.childName,
       age: age || base.age,
+      birthDate: birthDate || base.birthDate,
       avatarId: avatarId || base.avatarId,
       language,
       updatedAt: new Date().toISOString(),
@@ -384,7 +385,7 @@ export default function App() {
           onToggleMusic={handleToggleMusic}
           onOpenLanguage={() => setShowLanguageModal(true)}
           onAuthenticated={(u) => void handleAuthenticated(u)}
-          onStartDemo={(name, age, avatarId) => void handleStartDemo(name, age, avatarId)}
+          onStartDemo={(name, age, avatarId, birthDate) => void handleStartDemo(name, age, avatarId, birthDate)}
           savedAccounts={savedAccounts}
           onResumeSaved={handleResumeSaved}
         />

@@ -40,6 +40,7 @@ export async function signUpAccount(payload: {
   password: string;
   childName: string;
   age: number;
+  birthDate?: string;
   parentPin: string;
   avatarId: string;
   language: LanguageCode;
@@ -106,6 +107,7 @@ export async function updateParentSettingsOnServer(payload: {
   lockAudio: boolean;
   childName: string;
   age: number;
+  birthDate?: string | null;
   newPin?: string;
 }): Promise<UserProfile> {
   const data = await apiFetch<{ user: UserProfile }>('/api/parents/settings', {

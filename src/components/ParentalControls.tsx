@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Award, Clock, Download, FileJson, Lock, LogOut, Printer, ShieldCheck, Unlock } from 'lucide-react';
 import type { ExamResultRecord, UserProfile } from '../types';
 import { PUZZLES, TRACKS } from '../game/puzzles';
-import { buildProgressCsv, countCompletedInTrack, getLevelInfo } from '../game/progression';
+import { buildProgressCsv, calculateAgeFromBirthDate, countCompletedInTrack, getLevelInfo } from '../game/progression';
 import type { TranslationDict } from '../i18n/translations';
 import { fetchServerReport, updateParentSettingsOnServer, verifyParentPinOnServer } from '../utils/api';
 import { CertificateModal } from './CertificateModal';
@@ -35,6 +35,7 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [dailyLimit, setDailyLimit] = useState(user.dailyLimitMinutes || 45);
   const [childName, setChildName] = useState(user.childName);
+  const [birthDate, setBirthDate] = useState(user.birthDate || '');
   const [age, setAge] = useState(user.age);
   const [lockAudio, setLockAudio] = useState(user.lockAudio);
   const [busy, setBusy] = useState(false);
@@ -82,13 +83,27 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
     setStatusMsg(null);
     soundEngine.playButton();
 
+    let resolvedAge = age;
+    const trimmedDob = birthDate.trim();
+    if (trimmedDob) {
+      const check = calculateAgeFromBirthDate(trimmedDob);
+      if (!check.valid || check.age === undefined) {
+        soundEngine.playOops();
+        setError(check.error || 'Please enter a valid birth date (ages 5–14) or clear it.');
+        return;
+      }
+      resolvedAge = check.age;
+      setAge(resolvedAge);
+    }
+
     if (user.isDemo) {
       onUserUpdated({
         ...user,
         dailyLimitMinutes: dailyLimit,
         lockAudio,
         childName: childName.trim() || user.childName,
-        age,
+        age: resolvedAge,
+        birthDate: trimmedDob || undefined,
       });
       setStatusMsg('Settings updated!');
       return;
@@ -101,7 +116,8 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
         dailyLimitMinutes: dailyLimit,
         lockAudio,
         childName: childName.trim() || user.childName,
-        age,
+        age: resolvedAge,
+        birthDate: trimmedDob || null,
       });
       onUserUpdated(updated);
       soundEngine.playSuccess();
@@ -327,27 +343,57 @@ export function ParentalControls({ user, t, onUserUpdated, onSignOut }: Parental
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[#FFE135] mb-1">{t.age}</label>
+              <label htmlFor="km-parent-birthdate" className="block text-xs text-[#FFE135] mb-1">
+                Birth Date
+              </label>
               <input
+                id="km-parent-birthdate"
+                type="date"
+                value={birthDate}
+                onChange={(e) => {
+                  setError(null);
+                  const nextVal = e.target.value;
+                  setBirthDate(nextVal);
+                  if (nextVal.trim()) {
+                    const check = calculateAgeFromBirthDate(nextVal);
+                    if (check.valid && check.age !== undefined) {
+                      setAge(check.age);
+                    }
+                  }
+                }}
+                className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 focus:border-[#FF5DB1] outline-none px-3 py-2 text-white font-fredoka-body text-sm [color-scheme:dark]"
+              />
+            </div>
+            <div>
+              <label htmlFor="km-parent-age" className="block text-xs text-[#FFE135] mb-1">
+                {t.age}
+              </label>
+              <input
+                id="km-parent-age"
                 type="number"
                 min={5}
                 max={14}
                 value={age}
-                onChange={(e) => setAge(Math.min(14, Math.max(5, Number(e.target.value) || 8)))}
-                className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 px-3 py-2 text-white font-fredoka-body"
+                onChange={(e) => {
+                  setError(null);
+                  setBirthDate('');
+                  setAge(Math.min(14, Math.max(5, Number(e.target.value) || 8)));
+                }}
+                className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 focus:border-[#FFE135] outline-none px-3 py-2 text-white font-fredoka-body"
               />
             </div>
-            <div className="flex items-end">
-              <button
-                type="button"
-                onClick={() => setLockAudio((v) => !v)}
-                className={`btn-3d w-full rounded-xl py-2 text-xs ${lockAudio ? 'btn-3d-pink' : 'btn-3d-dark'}`}
-              >
-                {lockAudio ? 'Audio Locked' : 'Audio Open'}
-              </button>
-            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setLockAudio((v) => !v)}
+              className={`btn-3d w-full rounded-xl py-2 text-xs ${lockAudio ? 'btn-3d-pink' : 'btn-3d-dark'}`}
+            >
+              {lockAudio ? 'Audio Locked' : 'Audio Open'}
+            </button>
           </div>
 
           <div>

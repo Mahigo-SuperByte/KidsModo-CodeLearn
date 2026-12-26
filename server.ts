@@ -74,6 +74,7 @@ type StoredAccount = {
   totalPlaySeconds: number;
   streakDays?: number;
   lastActiveDate?: string;
+  birthDate?: string;
   practiceSolved?: number;
   examResults?: ExamResultRecord[];
 };
@@ -104,6 +105,7 @@ type PublicUser = {
   totalPlaySeconds: number;
   streakDays: number;
   lastActiveDate: string;
+  birthDate?: string;
   practiceSolved: number;
   examResults: ExamResultRecord[];
 };
@@ -180,6 +182,7 @@ function sanitizeUser(account: StoredAccount): PublicUser {
     totalPlaySeconds: account.totalPlaySeconds || 0,
     streakDays: account.streakDays || 0,
     lastActiveDate: account.lastActiveDate || '',
+    birthDate: account.birthDate || undefined,
     practiceSolved: account.practiceSolved || 0,
     examResults: Array.isArray(account.examResults) ? account.examResults : [],
   };
@@ -291,6 +294,9 @@ app.post('/api/auth/signup', (req, res) => {
     ? req.body.avatarId.trim()
     : 'bottts:KidsModo';
   const language = VALID_LANGUAGES.has(req.body?.language) ? String(req.body.language) : 'en';
+  const birthDate = typeof req.body?.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.birthDate.trim())
+    ? req.body.birthDate.trim()
+    : undefined;
 
   if (!isValidUsername(username)) {
     res.status(400).json({ error: 'Username or email must be 3–48 characters (letters, numbers, ., _, -, @).' });
@@ -339,6 +345,7 @@ app.post('/api/auth/signup', (req, res) => {
     totalPlaySeconds: 0,
     streakDays: 0,
     lastActiveDate: '',
+    birthDate,
     practiceSolved: 0,
     examResults: [],
   };
@@ -585,6 +592,11 @@ app.put('/api/parents/settings', (req, res) => {
   }
   if (typeof req.body?.age === 'number' && Number.isInteger(req.body.age) && req.body.age >= 5 && req.body.age <= 14) {
     account.age = req.body.age;
+  }
+  if (req.body?.birthDate === null || req.body?.birthDate === '') {
+    account.birthDate = undefined;
+  } else if (typeof req.body?.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.birthDate.trim())) {
+    account.birthDate = req.body.birthDate.trim();
   }
   if (typeof req.body?.newPin === 'string' && /^\d{4}$/.test(req.body.newPin.trim())) {
     account.parentPinHash = hashSecret(req.body.newPin.trim());

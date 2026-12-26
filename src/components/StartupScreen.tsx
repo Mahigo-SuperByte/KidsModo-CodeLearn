@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Dices, Globe, Play, Sparkles, UserCheck, UserPlus, Volume2 } from 'lucide-react';
+import { Calendar, Dices, Globe, Play, Sparkles, UserCheck, UserPlus, Volume2 } from 'lucide-react';
 import type { LanguageCode, UserProfile } from '../types';
 import type { TranslationDict } from '../i18n/translations';
+import { calculateAgeFromBirthDate } from '../game/progression';
 import { signInAccount, signUpAccount } from '../utils/api';
 import {
   AvatarIcon,
@@ -19,7 +20,7 @@ interface StartupScreenProps {
   onToggleMusic: () => void;
   onOpenLanguage: () => void;
   onAuthenticated: (user: UserProfile) => void;
-  onStartDemo: (childName: string, age: number, avatarId: string) => void;
+  onStartDemo: (childName: string, age: number, avatarId: string, birthDate?: string) => void;
   savedAccounts?: UserProfile[];
   onResumeSaved?: (profile: UserProfile) => void;
 }
@@ -40,6 +41,7 @@ export function StartupScreen({
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
   const [childName, setChildName] = useState('');
   const [age, setAge] = useState(8);
+  const [birthDate, setBirthDate] = useState('');
   const [avatarStyle, setAvatarStyle] = useState<DiceBearStyleId>('bottts');
   const [avatarSeed, setAvatarSeed] = useState('MayaStar');
   const [username, setUsername] = useState(() => {
@@ -55,6 +57,19 @@ export function StartupScreen({
   const [loading, setLoading] = useState(false);
 
   const effectiveAvatarId = formatAvatarId(avatarStyle, avatarSeed || childName || 'KidsModo');
+  const birthDateEval = birthDate.trim() ? calculateAgeFromBirthDate(birthDate) : null;
+
+  const resolveSetupAge = (): { ok: boolean; resolvedAge: number; resolvedBirthDate?: string; error?: string } => {
+    const trimmedDob = birthDate.trim();
+    if (trimmedDob) {
+      const check = calculateAgeFromBirthDate(trimmedDob);
+      if (!check.valid || check.age === undefined) {
+        return { ok: false, resolvedAge: age, error: check.error || "Please enter a valid birth date (ages 5–14) or clear it to pick age." };
+      }
+      return { ok: true, resolvedAge: check.age, resolvedBirthDate: trimmedDob };
+    }
+    return { ok: true, resolvedAge: age, resolvedBirthDate: undefined };
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -65,6 +80,12 @@ export function StartupScreen({
       if (!childName.trim()) {
         soundEngine.playOops();
         setError("Please enter the child's name.");
+        return;
+      }
+      const ageRes = resolveSetupAge();
+      if (!ageRes.ok) {
+        soundEngine.playOops();
+        setError(ageRes.error || "Please select your child's age or enter a valid birth date.");
         return;
       }
       if (username.trim().length < 3) {
@@ -89,7 +110,8 @@ export function StartupScreen({
           username: username.trim(),
           password,
           childName: childName.trim(),
-          age,
+          age: ageRes.resolvedAge,
+          birthDate: ageRes.resolvedBirthDate,
           parentPin: parentPin.trim(),
           avatarId: effectiveAvatarId,
           language,
@@ -124,6 +146,18 @@ export function StartupScreen({
   };
 
   const handleQuickDemo = () => {
+    setError(null);
+    if (mode === 'signup' && birthDate.trim()) {
+      const ageRes = resolveSetupAge();
+      if (!ageRes.ok) {
+        soundEngine.playOops();
+        setError(ageRes.error || 'Please enter a valid birth date (ages 5–14) or clear it to select age.');
+        return;
+      }
+      soundEngine.playSuccess();
+      onStartDemo(childName.trim() || 'Alex', ageRes.resolvedAge, effectiveAvatarId, ageRes.resolvedBirthDate);
+      return;
+    }
     soundEngine.playSuccess();
     onStartDemo(childName.trim() || 'Alex', age, effectiveAvatarId);
   };
@@ -285,42 +319,108 @@ export function StartupScreen({
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'signup' && (
                 <>
-                  {/* Child Name + Age */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label htmlFor="km-child-name" className="block text-xs text-[#FFE135] mb-1.5">
-                        {t.childName}
-                      </label>
-                      <input
-                        id="km-child-name"
-                        type="text"
-                        value={childName}
-                        onChange={(e) => setChildName(e.target.value)}
-                        placeholder="e.g. Maya"
-                        maxLength={32}
-                        className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 focus:border-[#FFE135] outline-none px-3.5 py-2.5 text-white font-fredoka-body text-base"
-                      />
+                  {/* Child Name */}
+                  <div>
+                    <label htmlFor="km-child-name" className="block text-xs text-[#FFE135] mb-1.5">
+                      {t.childName}
+                    </label>
+                    <input
+                      id="km-child-name"
+                      type="text"
+                      value={childName}
+                      onChange={(e) => setChildName(e.target.value)}
+                      placeholder="e.g. Maya"
+                      maxLength={32}
+                      className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 focus:border-[#FFE135] outline-none px-3.5 py-2.5 text-white font-fredoka-body text-base"
+                    />
+                  </div>
+
+                  {/* Child Birth Date & Auto-Calculated Age */}
+                  <div className="bg-[#0F0F14] border-2 border-white/15 rounded-2xl p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-[#FFE135] flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#FF5DB1]" />
+                        <span>Child&apos;s Birth Date or {t.age}</span>
+                      </span>
+                      {birthDate.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playButton();
+                            setError(null);
+                            setBirthDate('');
+                          }}
+                          className="text-[11px] font-bold text-[#FF5DB1] hover:underline cursor-pointer"
+                        >
+                          Clear Date
+                        </button>
+                      )}
                     </div>
-                    <div>
-                      <label htmlFor="km-age" className="block text-xs text-[#FFE135] mb-1.5">
-                        {t.age}
-                      </label>
-                      <select
-                        id="km-age"
-                        value={age}
-                        onChange={(e) => {
-                          soundEngine.playHover();
-                          setAge(Number(e.target.value));
-                        }}
-                        className="w-full rounded-xl bg-[#0F0F14] border-2 border-white/20 focus:border-[#FFE135] outline-none px-3 py-2.5 text-white font-fredoka-body text-base"
-                      >
-                        {AGES.map((a) => (
-                          <option key={a} value={a}>
-                            {a} {t.yearsOld}
-                          </option>
-                        ))}
-                      </select>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-7">
+                        <label htmlFor="km-birthdate" className="block text-[11px] text-white/70 mb-1">
+                          Birth Date (auto-calculates age)
+                        </label>
+                        <input
+                          id="km-birthdate"
+                          aria-label="Child's Birth Date"
+                          type="date"
+                          value={birthDate}
+                          onChange={(e) => {
+                            setError(null);
+                            const nextVal = e.target.value;
+                            setBirthDate(nextVal);
+                            if (nextVal.trim()) {
+                              const check = calculateAgeFromBirthDate(nextVal);
+                              if (check.valid && check.age !== undefined) {
+                                setAge(check.age);
+                              }
+                            }
+                          }}
+                          className="w-full rounded-xl bg-[#181822] border-2 border-white/20 focus:border-[#FF5DB1] outline-none px-3 py-2 text-white font-fredoka-body text-sm [color-scheme:dark]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label htmlFor="km-age" className="flex items-center justify-between gap-1 text-[11px] text-white/70 mb-1">
+                          <span>{t.age}</span>
+                          {birthDateEval?.valid && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FFE135] text-[#0F0F14]">
+                              Auto
+                            </span>
+                          )}
+                        </label>
+                        <select
+                          id="km-age"
+                          aria-label={t.age}
+                          value={age}
+                          onChange={(e) => {
+                            soundEngine.playHover();
+                            setError(null);
+                            setBirthDate('');
+                            setAge(Number(e.target.value));
+                          }}
+                          className={`w-full rounded-xl bg-[#181822] border-2 outline-none px-3 py-2 text-white font-fredoka-body text-sm ${
+                            birthDateEval?.valid ? 'border-[#FFE135]' : 'border-white/20 focus:border-[#FFE135]'
+                          }`}
+                        >
+                          {AGES.map((a) => (
+                            <option key={a} value={a}>
+                              {a} {t.yearsOld}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
+
+                    {birthDateEval && !birthDateEval.valid && (
+                      <div className="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#FF5DB1]/20 text-[#FF5DB1] border border-[#FF5DB1] tabular-nums">
+                        {birthDateEval.age !== undefined
+                          ? `Calculated: ${birthDateEval.age} ${t.yearsOld} — KidsModo supports ages 5–14`
+                          : birthDateEval.error || 'Please enter a valid calendar birth date.'}
+                      </div>
+                    )}
                   </div>
 
                   {/* DiceBear Avatar Seed Picker */}

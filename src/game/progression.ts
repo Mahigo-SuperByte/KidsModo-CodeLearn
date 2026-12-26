@@ -62,6 +62,46 @@ export function computeNextStreak(prevDate?: string, prevStreak = 0, now = new D
   return { streakDays: 1, lastActiveDate: today };
 }
 
+export function calculateAgeFromBirthDate(
+  birthDateStr: string,
+  referenceDate = new Date()
+): { valid: boolean; age?: number; error?: string } {
+  const trimmed = (birthDateStr || '').trim();
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {
+    return { valid: false, error: "Please enter your child's birth date." };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dob = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dob.getUTCFullYear() !== year ||
+    dob.getUTCMonth() !== month - 1 ||
+    dob.getUTCDate() !== day
+  ) {
+    return { valid: false, error: 'Please enter a valid calendar birth date.' };
+  }
+
+  const refY = referenceDate.getFullYear();
+  const refM = referenceDate.getMonth() + 1;
+  const refD = referenceDate.getDate();
+
+  let age = refY - year;
+  if (refM < month || (refM === month && refD < day)) {
+    age -= 1;
+  }
+
+  if (age < 5 || age > 14) {
+    return {
+      valid: false,
+      age,
+      error: `Age calculated as ${age}. KidsModo supports ages 5–14 (or switch to Select Age).`,
+    };
+  }
+  return { valid: true, age };
+}
+
 export function evaluateUnlockedBadges(
   completedPuzzles: Record<string, CompletedPuzzleRecord>,
   existingBadges: string[],
